@@ -39,14 +39,14 @@ The pool `apps` and the token's right on it come from the hypervisor play (`pve_
 
 From nothing, at home, with an operator session:
 
-1. `just pve-apply --check --diff`: only the pool, the token's right on it and `5030.fw` may differ. Then `just pve-apply` and `just test-token`.
+1. `just pve-apply --check --diff`. Only these may differ: the pool, the token's right on it, `5030.fw` and the backup list (`5030` in the nightly backup's guests). A dry run skips the pool and access tasks, so only the file differences show. Then `just pve-apply` and `just test-token`.
 2. `just tofu apps init`, `just tofu apps plan -out=/dev/shm/apps1.tfplan` (one to add), `just tofu apps apply /dev/shm/apps1.tfplan`: the VM, created stopped. Commit the state copy in the private repository.
 3. `just pve-apply --check --diff` must show nothing for `5030.fw` (Proxmox reads a guest's firewall file only once the guest exists).
 4. `just openwrt-apply router-m30`: E26, E27 and the zone's local answer (step C.2). Then `ssh ops@10.0.10.10 sudo qm start 5030`, and read pve1's memory (`free -m`) against the 1.5 GiB gate.
 5. `ssh -o StrictHostKeyChecking=accept-new -o HostKeyAlias=apps1 ops@10.0.50.30 true` (remembers the host key), then `just test-apps` and `just test-staging`.
 
-6. `just apps-apply --check --diff`, then `just apps-apply` twice (the second run changes nothing). Without the Cloudflare token the proxy is installed and stays down, and the play says so.
-7. `just pve-apply`: the VM joins the nightly backup (`pve_backup_guests`).
+6. `just apps-apply`, then again: the second run must show `changed=0`. Not a dry run first: on a blank VM a dry run stops at the Docker packages, because it never writes their repository. Dry runs (`--check --diff`) are useful from then on. Without the Cloudflare token the proxy is installed and stays down, and the play says so.
+7. The VM is in the nightly backup through `pve_backup_guests`. That list arrives with step 1's `just pve-apply`, and a guest named there that does not exist fails the night. So steps 1 and 2 are done in one session, before 02:30.
 
 ### The owner's steps
 

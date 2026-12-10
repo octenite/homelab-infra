@@ -37,7 +37,7 @@
     src: traefik.yaml.j2
     dest: "{{ apps_vm_proxy_dir }}/traefik.yaml"
     mode: "0644"
-  notify: Restart the proxy
+  register: apps_vm_proxy_static
 
 - name: The proxy's own route, which also asks for the zone's certificate
   ansible.builtin.template:
@@ -62,7 +62,7 @@
     mode: "0400"
   no_log: true
   when: apps_vm_cloudflare_dns_token is defined
-  notify: Restart the proxy
+  register: apps_vm_proxy_token
 
 - name: No token, no token file
   ansible.builtin.file:
@@ -70,14 +70,15 @@
     state: absent
   when: apps_vm_cloudflare_dns_token is not defined
 
-- name: Restart the proxy now if its configuration or token changed
-  ansible.builtin.meta: flush_handlers
-
 # Compose prints what it did on the error stream; a project that is already
-# as described prints "Running" and nothing else.
+# as described prints "Running" and nothing else. Traefik reads its static
+# configuration and the token at start only, and Compose does not see either
+# change, so the container is recreated when one of them changed.
 - name: The proxy runs
   ansible.builtin.command:
-    cmd: docker compose --project-directory {{ apps_vm_proxy_dir }} up --detach --remove-orphans --quiet-pull
+    cmd: >-
+      docker compose --project-directory {{ apps_vm_proxy_dir }} up --detach --remove-orphans --quiet-pull
+      {{ '--force-recreate' if (apps_vm_proxy_static is changed or apps_vm_proxy_token is changed) else '' }}
   register: apps_vm_proxy_up
   changed_when: apps_vm_proxy_up.stderr is search('Creat|Start|Recreat|Pull')
   when: apps_vm_cloudflare_dns_token is defined

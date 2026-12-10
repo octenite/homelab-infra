@@ -24,14 +24,6 @@
     name: systemd-timesyncd
     state: restarted
 
-# Traefik reads its static configuration and the token at start only. A
-# project that is not running yet is started by the task after the handler.
-- name: Restart the proxy
-  ansible.builtin.command:
-    cmd: docker compose --project-directory {{ apps_vm_proxy_dir }} restart
-  changed_when: true
-  when: apps_vm_cloudflare_dns_token is defined
-
 # A restart of the daemon stops every container unless live-restore is on,
 # which daemon.json sets; the first run has no containers yet.
 - name: Restart docker
