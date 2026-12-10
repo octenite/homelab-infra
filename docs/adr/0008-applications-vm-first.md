@@ -9,7 +9,7 @@
 
 On 2026-10-09 the owner said they want applications first and the platform as they learn. Since 2026-11-14 the staging VM `stg1` holds 4 GiB of Node 1 (ADR 0007), memory that section 4 had given to the cluster's worker (backlog B60).
 
-Measured on 2026-12-10, Node 1 has 6.50 to 7.46 GiB left for new guests after the host, `stg1`, the two remote-access containers and the 1.5 GiB headroom gate. The lower figure counts the containers at their limits, the higher at their working sets. More memory is not possible: the board has two slots, both hold 8 GB, and Gigabyte's specification for the GA-H61M-S1 gives 16 GB as the maximum (the firmware's own table claims 32 GB, which the board's maker does not support).
+Measured on 2026-12-10, Node 1 has 6.50 to 7.46 GiB left for new guests after the host, `stg1`, the two remote-access containers and the 1.5 GiB headroom gate. The lower figure counts the containers at their limits, the higher at their working sets. More memory is not possible: the board has two slots, both hold 8 GB, and Gigabyte's specification for the GA-H61M-S1 gives 16 GB as the maximum (revisions 2.0 and 2.2 read; the board's own revision is not recorded). The firmware's own table claims 32 GB, which the board's maker does not list.
 
 | Shape | Needs | Fits beside `stg1` |
 |---|---|---|
@@ -32,7 +32,7 @@ The owner chose the recommended default of every decision in the proposal:
 7. **N7, order against the household plan:** the lost-laptop drill (B30), then steps C.0 to C.5, then the household path H.1 to H.5 with its listener rule pointing at `apps1`'s proxy. The lockdown switch (H.4) can come earlier whenever the owner wants it.
 8. **How applications are deployed.** Each application is one pull request: its Compose file with images pinned by digest, its backup, its restore test, its documentation. Ansible pushes it to the VM. Renovate opens pull requests for new image digests. Git stays the only source; no change is made on the VM by hand.
 
-N5, storage for photos, media and the drive, is **not** decided here. The owner offered Node 2's 2 TB SSD on 2026-12-10; that disk holds the backup server's datastore and the owner's data, and decision 38 keeps it in Node 2 as the second backup copy. Backlog B65 holds the question. It must be settled before step C.7, and it does not hold up C.1 to C.6.
+N5, storage for photos, media and the drive, is **not** decided here. The owner offered Node 2's 2 TB SSD on 2026-12-10; that disk holds the backup server's datastore and 339 GB on a second volume whose contents were not read, and decision 38 keeps it in Node 2 as the second backup copy. Backlog B65 holds the question. It must be settled before step C.7, and it does not hold up C.1 to C.6.
 
 ## Alternatives considered
 
