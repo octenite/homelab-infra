@@ -185,6 +185,11 @@ staging-start:
     sleep 30
     bash scripts/tests/staging.sh
 
+# Configure the applications machine from Git (idempotent). Dry run: just apps-apply --check --diff
+[positional-arguments]
+apps-apply *args:
+    bash scripts/ops/play.sh apps "$@"
+
 # The applications machine read back and probed from inside and from the workstation (read-only): every other address at home must stay closed.
 test-apps:
     bash scripts/tests/apps.sh

@@ -1,0 +1,47 @@
+# Managed by Ansible (roles/apps_vm). Traefik's static configuration, read at
+# start only (keys as documented for v3.8).
+global:
+  checkNewVersion: false
+  sendAnonymousUsage: false
+
+log:
+  level: INFO
+
+# One entry point, HTTPS only; nothing listens for plain HTTP (E26 admits 443
+# alone). HTTP/3 is not switched on.
+entryPoints:
+  websecure:
+    address: ":8443"
+    http:
+      tls:
+        certResolver: le
+
+# Routes come from files that Ansible writes, never from the Docker socket.
+providers:
+  file:
+    directory: /etc/traefik/dynamic
+    watch: true
+
+# The health answer, served only on the route in dynamic/proxy.yaml.
+ping:
+  manualRouting: true
+
+certificatesResolvers:
+  le:
+    acme:
+      # Let's Encrypt sends no mail since 2025; Traefik still asks for an
+      # address. One on the owner's zone.
+      email: "{{ apps_vm_acme_email }}"
+      storage: /data/acme.json
+      dnsChallenge:
+        provider: cloudflare
+        # The only resolvers the zone may ask besides the router (E5). The
+        # zone's own nameservers are not reachable, so they are not asked;
+        # both public resolvers must see the record instead.
+        resolvers:
+{% for r in apps_vm_public_resolvers %}
+          - "{{ r }}:53"
+{% endfor %}
+        propagation:
+          disableANSChecks: true
+          requireAllRNS: true

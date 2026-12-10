@@ -23,6 +23,15 @@
       ],
       extractVersionTemplate: "^v?(?<version>.+)$",
     },
+    {
+      // Container images pinned by tag and digest in Ansible variables (the
+      // applications machine's proxy, ADR 0008).
+      customType: "regex",
+      managerFilePatterns: ["/^infrastructure/ansible/playbooks/group_vars/.*\\.yaml$/"],
+      matchStrings: [
+        "# renovate: datasource=(?<datasource>docker) depName=(?<depName>[^\\s]+)\\n[a-z_]+_image: [^:\\s]+:(?<currentValue>[^@\\s]+)@(?<currentDigest>sha256:[a-f0-9]{64})\\n",
+      ],
+    },
   ],
   packageRules: [
     {

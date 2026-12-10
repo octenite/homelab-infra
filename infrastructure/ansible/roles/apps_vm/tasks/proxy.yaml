@@ -1,0 +1,118 @@
+---
+# The reverse proxy (ADR 0008): one Traefik container, the only thing that
+# listens on the VM's port 443 (E26). It holds the certificate for the lab's
+# zone and every name under it, issued by Let's Encrypt through a DNS record
+# that the Cloudflare token writes, and routes each name to an application
+# by the files in dynamic/, which the application's own tasks will write. It
+# does not read the Docker socket: routes come from files only.
+#
+# Without the token (private/ansible/inventory/host_vars/apps1/
+# secrets.sops.yaml, key apps_vm_cloudflare_dns_token) everything is written
+# and the proxy stays down, and the play says so.
+- name: Directories of the applications and the proxy
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: "{{ item.owner | default('root') }}"
+    group: "{{ item.owner | default('root') }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - path: "{{ apps_vm_root }}"
+      mode: "0755"
+    - path: "{{ apps_vm_proxy_dir }}"
+      mode: "0755"
+    - path: "{{ apps_vm_proxy_dir }}/dynamic"
+      mode: "0755"
+    - path: "{{ apps_vm_proxy_dir }}/secrets"
+      mode: "0700"
+    # The certificate store, written by the proxy's own user.
+    - path: "{{ apps_vm_proxy_dir }}/data"
+      mode: "0700"
+      owner: "{{ apps_vm_proxy_uid }}"
+  loop_control:
+    label: "{{ item.path }}"
+
+- name: The proxy's static configuration
+  ansible.builtin.template:
+    src: traefik.yaml.j2
+    dest: "{{ apps_vm_proxy_dir }}/traefik.yaml"
+    mode: "0644"
+  notify: Restart the proxy
+
+- name: The proxy's own route, which also asks for the zone's certificate
+  ansible.builtin.template:
+    src: routes.yaml.j2
+    dest: "{{ apps_vm_proxy_dir }}/dynamic/proxy.yaml"
+    mode: "0644"
+
+- name: The proxy's Compose project
+  ansible.builtin.template:
+    src: proxy-compose.yaml.j2
+    dest: "{{ apps_vm_proxy_dir }}/compose.yaml"
+    mode: "0644"
+
+# Readable by the proxy's user only; Compose mounts the file as a secret, so
+# it never appears in the container's environment or in `docker inspect`.
+- name: The Cloudflare token for the DNS challenge
+  ansible.builtin.copy:
+    dest: "{{ apps_vm_proxy_token_file }}"
+    content: "{{ apps_vm_cloudflare_dns_token }}"
+    owner: "{{ apps_vm_proxy_uid }}"
+    group: "{{ apps_vm_proxy_uid }}"
+    mode: "0400"
+  no_log: true
+  when: apps_vm_cloudflare_dns_token is defined
+  notify: Restart the proxy
+
+- name: No token, no token file
+  ansible.builtin.file:
+    path: "{{ apps_vm_proxy_token_file }}"
+    state: absent
+  when: apps_vm_cloudflare_dns_token is not defined
+
+- name: Restart the proxy now if its configuration or token changed
+  ansible.builtin.meta: flush_handlers
+
+# Compose prints what it did on the error stream; a project that is already
+# as described prints "Running" and nothing else.
+- name: The proxy runs
+  ansible.builtin.command:
+    cmd: docker compose --project-directory {{ apps_vm_proxy_dir }} up --detach --remove-orphans --quiet-pull
+  register: apps_vm_proxy_up
+  changed_when: apps_vm_proxy_up.stderr is search('Creat|Start|Recreat|Pull')
+  when: apps_vm_cloudflare_dns_token is defined
+
+- name: The proxy is down without its token
+  ansible.builtin.command:
+    cmd: docker compose --project-directory {{ apps_vm_proxy_dir }} down --remove-orphans
+  register: apps_vm_proxy_down
+  changed_when: apps_vm_proxy_down.stderr is search('Stop|Remov')
+  when: apps_vm_cloudflare_dns_token is not defined
+
+- name: Say that the proxy is down
+  ansible.builtin.debug:
+    msg: >-
+      The proxy is installed and down: no Cloudflare token. Store one with
+      'just secret-set private/ansible/inventory/host_vars/apps1/secrets.sops.yaml
+      apps_vm_cloudflare_dns_token' and run 'just apps-apply' again
+      (docs/components/apps.md, "The owner's steps").
+  when: apps_vm_cloudflare_dns_token is not defined
+
+# The proof that matters: the proxy answers on its address with a
+# certificate that verifies for the zone. The first issue waits for the DNS
+# record to be seen by both public resolvers, so it may take a few minutes.
+# curl, because the uri module cannot send to one address while verifying the
+# certificate for a name (--resolve).
+- name: The proxy answers with a valid certificate # noqa: command-instead-of-module
+  ansible.builtin.command:
+    cmd: >-
+      curl --fail --silent --show-error --max-time 5
+      --resolve {{ apps_vm_proxy_host }}:443:{{ apps_vm_address }}
+      https://{{ apps_vm_proxy_host }}/ping
+  register: apps_vm_proxy_ping
+  until: apps_vm_proxy_ping.rc == 0 and apps_vm_proxy_ping.stdout == 'OK'
+  retries: 30
+  delay: 10
+  changed_when: false
+  check_mode: false
+  when: apps_vm_cloudflare_dns_token is defined and not ansible_check_mode
