@@ -8,7 +8,7 @@ The laptop's end of the remote administration path (`docs/adr/0005-administrativ
 
 ## Architecture
 
-- The official Windows client, version 1.102.4, in `C:\Program Files\Tailscale`. The service `Tailscale` runs as SYSTEM; the tray application runs as the owner.
+- The official Windows client, version 1.106.4 (1.102.4 until the owner's package manager updated it, backlog B64), in `C:\Program Files\Tailscale`. The service `Tailscale` runs as SYSTEM; the tray application runs as the owner.
 - The client's settings are forced by system policies under `HKLM\SOFTWARE\Policies\Tailscale`, written by `scripts/node2/tailscale.ps1`. A policy holds for every login profile, needs an administrator to change, and is put back by the service when something edits the preference.
 - One setting is left free: accepting subnet routes. `travel.ps1` (step R.9, `docs/components/travel-mode.md`) switches it on for a trip and off at home.
 - The node state, which holds the laptop's keys, is sealed with the laptop's TPM (decision D5).
@@ -24,6 +24,8 @@ The laptop's end of the remote administration path (`docs/adr/0005-administrativ
 | `AdvertiseExitNode` | string | `never` | The laptop never offers itself as an exit node |
 | `PostureChecking` | string | `never` | No device data reported for posture rules |
 | `UpdateMenu` | string | `hide` | No update item in the tray menu. The two update policies do not stop an update started by hand there |
+
+The update policies stop the client's own updater only. A package manager installs over them: WinGet, run by UniGetUI, updated the client to 1.104.7 on 2026-11-18 and to 1.106.4 on 2026-12-05 (Windows' installer log). Tailscale is therefore excluded from updates in the package manager (backlog B64); a new version comes by a pull request that moves the pin in the script, and the script refuses any other.
 | `EncryptState` | number | `1` | The state file is sealed with the TPM |
 
 Refused when found, in this key and in the older key `HKLM\SOFTWARE\Tailscale IPN`: `UseTailscaleSubnets`, `AlwaysOn.Enabled`, `AlwaysOn.OverrideWithReason`, `ReconnectAfter`, `ExitNodeID`, `ExitNodeIP`, `AuthKey`, `LoginURL`, `Tailnet`, `HardwareAttestation`. Each connects by itself, chooses an exit node, carries a key, names another server or takes the route switch away. The script also refuses to run when `C:\ProgramData\Tailscale\syspolicy.json` or `tailscaled-env.txt` exists: either overrides the registry without a trace in it.
@@ -36,7 +38,7 @@ Refused when found, in this key and in the older key `HKLM\SOFTWARE\Tailscale IP
 
 ## Deployment
 
-1. Install `tailscale-setup-1.102.4-amd64.msi` from `https://pkgs.tailscale.com/stable/`. Its SHA-256 is in the settings block of the script. Do not log in. On this workstation many folders under `%LOCALAPPDATA%` are junctions to another drive, and Windows does not let the installer follow one: it fails with error 2330 and the code 448. If `%LOCALAPPDATA%\Tailscale` is a junction (`Get-Item $env:LOCALAPPDATA\Tailscale -Force` shows `LinkType: Junction`), remove the link with `cmd /c rmdir "%LOCALAPPDATA%\Tailscale"`, which leaves the files on the other drive alone, create a normal folder in its place, and install again (seen 2026-10-09).
+1. Install `tailscale-setup-1.106.4-amd64.msi` from `https://pkgs.tailscale.com/stable/`. Its SHA-256 is in the settings block of the script. Do not log in. On this workstation many folders under `%LOCALAPPDATA%` are junctions to another drive, and Windows does not let the installer follow one: it fails with error 2330 and the code 448. If `%LOCALAPPDATA%\Tailscale` is a junction (`Get-Item $env:LOCALAPPDATA\Tailscale -Force` shows `LinkType: Junction`), remove the link with `cmd /c rmdir "%LOCALAPPDATA%\Tailscale"`, which leaves the files on the other drive alone, create a normal folder in its place, and install again (seen 2026-10-09).
 2. In an elevated PowerShell of the owner's account, in the repository:
 
    ```
@@ -70,7 +72,7 @@ Run the script again after every install, repair or upgrade of the client, and u
 
 ## TPM
 
-State encryption fails open in the client (read in its source at 1.102.4, and the reason the script checks instead of trusting):
+State encryption fails open in the client (read in its source at 1.102.4 and not read again at 1.106.4; the script's check of the file's shape does not depend on that reading, and is the reason the script checks instead of trusting):
 
 - With the policy set and the TPM not usable, the service keeps the plain file and reports nothing.
 - With the policy value missing or of the wrong type at a later start, the service turns the sealed file back into a plain one.
