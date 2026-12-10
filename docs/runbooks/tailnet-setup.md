@@ -130,10 +130,10 @@ On the laptop, connected:
 
 ```
 tailscale lock status
-tailscale lock sign nodekey:<the new device's node key>
+tailscale lock sign nodekey:<the new device's node key> tlpub:<the new device's own tailnet-lock key>
 ```
 
-The first lists devices that wait, with their node keys. Compare the key with what the new device itself shows before signing it: on the container, `sudo tailscale lock status` prints its key and the whole signing command (`just remote-login` shows it at the end); on the phone, **Settings**, **Tailnet lock**. A device can also be signed before it is approved by anything else; without a signature it stays cut off. Disconnect the laptop afterwards (`tailscale down`): at home it stays off.
+The second key matters: it lets the device renew its node key later without a new signature (`renew-tailnet-key.md`). Without it the device is locked out at its first renewal. It is the signed device's own key, never the laptop's. The first command lists devices that wait, with their node keys. Compare the key with what the new device itself shows before signing it: on the container, `sudo tailscale lock status` prints its key and the whole signing command (`just remote-login` shows it at the end); on the phone, **Settings**, **Tailnet lock**. A device can also be signed before it is approved by anything else; without a signature it stays cut off. Disconnect the laptop afterwards (`tailscale down`): at home it stays off.
 
 ## 7. The way out: disabling node signing
 

@@ -52,8 +52,8 @@ $ErrorActionPreference = 'Stop'
 $PSDefaultParameterValues = @{ '*:ErrorAction' = 'Stop' }
 
 # ---- settings -------------------------------------------------------------
-$Version = '1.102.4'   # the newest Windows build of the 1.102 line; 1.102.5 exists for Linux only
-$InstallerSha256 = '80EB007E39DFEBE17299FA1A09C79A8E1D934F76E0246C0817EBE3AF675B7EF6'   # tailscale-setup-1.102.4-amd64.msi
+$Version = '1.106.4'   # installed by the owner's package manager on 2026-12-05 (backlog B64); 1.102.4 before
+$InstallerSha256 = '9686848637E3F499532EF714BFE30709B15515F2B9A7173DA95CC0CA549AC3AD'   # tailscale-setup-1.106.4-amd64.msi, as the vendor publishes it beside the file
 $Exe = 'C:\Program Files\Tailscale\tailscale.exe'
 $StateDir = 'C:\ProgramData\Tailscale'
 $StateFile = "$StateDir\server-state.conf"
