@@ -272,6 +272,15 @@ The step-by-step runbook is [restore-pve-host.md](../runbooks/restore-pve-host.m
 
 Later phases add `just tofu pve apply`, Talos and Argo CD. The whole-platform order is in [DISASTER-RECOVERY.md](../../DISASTER-RECOVERY.md).
 
+## Upgrades
+
+Proxmox packages are upgraded by hand with [upgrade-pve.md](../runbooks/upgrade-pve.md), once a month; Debian's security updates install themselves every morning and never reboot. One line per upgrade:
+
+| Date | Proxmox VE | Kernel | Note |
+|---|---|---|---|
+| 2026-10-06 | 9.2 (pve-manager 9.2.2) | 7.0.2-6-pve | Installed |
+| Read 2026-12-10 | 9.2, not upgraded since the install | 7.0.2-6-pve, running since 2026-11-18 | 116 Proxmox packages wait (Proxmox VE 9.3.0, kernel 7.0.14-32 among them); a reboot has been wanted since the security update of D-Bus and the C library on 2026-12-09. Backlog B63 |
+
 ## Troubleshooting
 
 | Symptom | Check |
