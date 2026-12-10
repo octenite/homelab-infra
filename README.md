@@ -6,7 +6,11 @@ Nothing here is physically highly available. There is one host, one disk and one
 
 ## Status
 
-On 2026-10-07: Phases 0 to 4 are closed. The next phase is 5, the cluster. It is not started.
+On 2026-12-10:
+- Phases 0 to 4 are closed.
+- Remote administration (Phase R) is built; its gate waits on the lost-laptop drill.
+- A staging VM for an outside team runs on the hypervisor (ADR 0007).
+- The next step is an applications VM ([ADR 0008](docs/adr/0008-applications-vm-first.md)). The cluster, Phases 5 to 14, is deferred until the hypervisor has the memory for it.
 
 | Phase | Scope | State |
 |---|---|---|
@@ -15,7 +19,10 @@ On 2026-10-07: Phases 0 to 4 are closed. The next phase is 5, the cluster. It is
 | 2 | Router segmentation: VLANs, firewall matrix, DNS, DHCP, NTP | Closed, see [the record](docs/phases/phase-2.md) |
 | 4 | Access points: trunks, guest and IoT networks, hardening (ran before Phase 3 by the owner's decision) | Closed, see [the record](docs/phases/phase-4.md) |
 | 3 | Hypervisor: unattended reinstall, hardening, exporters, access roles and tokens, backup server VM, nightly host backup, OpenTofu root | Closed 2026-10-07, see [the record](docs/phases/phase-3.md) |
-| 5 to 15 | Cluster, platform, applications, recovery drill | Not started |
+| R | Remote administration through Tailscale, in its own network | Built 2026-10-09 to 11-12; gate open on the lost-laptop drill, see [the record](docs/phases/phase-r.md) |
+| - | Staging VM for an outside team (ADR 0007) | Running since 2026-11-14 |
+| C | Applications VM with Docker Compose: Home Assistant, Vaultwarden, Syncthing first (ADR 0008) | Planned, [the plan](docs/phases/next-step-proposal.md) |
+| 5 to 15 | Cluster, platform, applications in the cluster, recovery drill | Deferred (ADR 0008) |
 
 Left open by Phase 3 without gating it:
 
