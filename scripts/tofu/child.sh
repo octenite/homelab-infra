@@ -133,6 +133,9 @@ REMOTE_ADDRESS=module.remote1.proxmox_virtual_environment_container.this
 # the same guards for its one machine.
 STAGING_VMID=4010
 STAGING_ADDRESS=module.stg1.proxmox_virtual_environment_vm.this
+# The root "apps" (docs/adr/0008-applications-vm-first.md) likewise.
+APPS_VMID=5030
+APPS_ADDRESS=module.apps1.proxmox_virtual_environment_vm.this
 
 # What the guards below speak about, per root.
 case "$TOFU_ROOT" in
@@ -144,7 +147,13 @@ staging)
 	GUEST_VMID=$STAGING_VMID GUEST_ADDRESS=$STAGING_ADDRESS GUEST_MODULE=stg1 GUEST_KIND=qemu
 	GUEST_RUNBOOK=docs/components/staging.md GUEST_TEST='just test-staging'
 	;;
+apps)
+	GUEST_VMID=$APPS_VMID GUEST_ADDRESS=$APPS_ADDRESS GUEST_MODULE=apps1 GUEST_KIND=qemu
+	GUEST_RUNBOOK=docs/components/apps.md GUEST_TEST='just test-apps'
+	;;
 esac
+# The roots that build a guest on the hypervisor and get the guards below.
+guest_root() { [ "$TOFU_ROOT" = remote ] || [ "$TOFU_ROOT" = staging ] || [ "$TOFU_ROOT" = apps ]; }
 
 pve_api() { # <METHOD> <path below /api2/json> ; prints the body, fails on an HTTP error
 	printf 'header = "Authorization: PVEAPIToken=%s"\n' "$PROXMOX_VE_API_TOKEN" |
@@ -232,7 +241,7 @@ remote_guards() { # <tofu arguments...>
 
 case "$TOFU_ROOT" in
 pve) proxmox_credentials ;;
-remote | staging)
+remote | staging | apps)
 	proxmox_credentials
 	remote_inputs
 	;;
@@ -242,7 +251,7 @@ esac
 eval "set -- $TOFU_ARGS"
 cd "$TOFU_ROOT_DIR"
 
-if [ "$TOFU_ROOT" = remote ] || [ "$TOFU_ROOT" = staging ]; then remote_guards "$@"; fi
+if guest_root; then remote_guards "$@"; fi
 
 if [ "$TOFU_ROOT" = tailscale ]; then
 	case "$1" in
@@ -296,7 +305,7 @@ apply | destroy | import | state | taint | untaint | refresh)
 	# Anything here may have changed the state, even when it fails half-way.
 	rc=0
 	tofu "$@" || rc=$?
-	if { [ "$TOFU_ROOT" = remote ] || [ "$TOFU_ROOT" = staging ]; } && [ "$1" = apply ]; then
+	if guest_root && [ "$1" = apply ]; then
 		# Without the secrets of this environment: the check needs the
 		# operator's SSH agent and nothing else.
 		pin=0
