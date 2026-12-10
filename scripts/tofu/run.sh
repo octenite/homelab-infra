@@ -69,9 +69,9 @@ remote_writes() { # <tofu arguments...>: may this verb change the root's state o
 	esac
 	return 0
 }
-# The root "staging" follows the same rule: a guest on the hypervisor is
-# built and changed at home.
-if { [ "$root" = remote ] || [ "$root" = staging ]; } && remote_writes "$@"; then
+# The roots "staging" and "apps" follow the same rule: a guest on the
+# hypervisor is built and changed at home.
+if { [ "$root" = remote ] || [ "$root" = staging ] || [ "$root" = apps ]; } && remote_writes "$@"; then
 	where=$(bash "$REPO/scripts/ops/away-check.sh") || true
 	case "$where" in
 	home) ;;
@@ -87,10 +87,10 @@ if { [ "$root" = remote ] || [ "$root" = staging ]; } && remote_writes "$@"; the
 fi
 
 # The root "remote" builds a container from a template file on the
-# hypervisor, the root "staging" a machine from a cloud image. That file is
-# compared with its pin before anything is planned, and before any secret is
-# loaded.
-if [ "$root" = remote ] || [ "$root" = staging ]; then
+# hypervisor, the roots "staging" and "apps" a machine from a cloud image.
+# That file is compared with its pin before anything is planned, and before
+# any secret is loaded.
+if [ "$root" = remote ] || [ "$root" = staging ] || [ "$root" = apps ]; then
 	case "$1" in
 	plan | apply | import | refresh)
 		bash "$REPO/scripts/tofu/template-pin.sh" "$root" || {
