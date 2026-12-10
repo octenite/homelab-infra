@@ -6,19 +6,19 @@ Why now: on 2026-10-09 the owner said they prefer applications first and the pla
 
 ## The memory Node 1 has left
 
-Counted by limits, not by what is touched today. A VM with ballooning off can fill its whole size, so its size is what counts.
+VMs are counted at their size, not at what they touch today: with ballooning off a VM can fill its whole size. The two containers are counted twice, because the plans disagree: by the measured working set that section 4 uses, and by their limits (768 MiB each, the limit `remote1` needed after 256 MiB was killed by its first package install; `home1` runs the same role).
 
-| Line | GiB | Source |
-|---|---|---|
-| Memory Linux sees | 15.55 | measured, 15919 MiB |
-| pve1 without guests | -1.85 | measured 1.62 on 2026-12-10, 1.85 on 2026-10-07; the higher is kept |
-| `stg1`, 4.0 and its QEMU overhead | -4.20 | ADR 0007; its process held 1.6 GiB on 2026-12-10 and can grow to its size |
-| `remote1`, highest working set (it runs only while the laptop is away) | -0.29 | the budget of section 4; measured 253 MiB |
-| `home1` of the household plan, its ceiling | -0.25 | household plan, "Cost on Node 1" |
-| The standing headroom gate | -1.50 | section 16 |
-| **Left for new guests, their QEMU overhead included** | **7.46** | |
+| Line | GiB, by working sets | GiB, by limits | Source |
+|---|---|---|---|
+| Memory Linux sees | 15.55 | 15.55 | measured, 15919 MiB |
+| pve1 without guests | -1.85 | -1.85 | measured 1.62 on 2026-12-10, 1.85 on 2026-10-07; the higher is kept |
+| `stg1`, 4.0 and its QEMU overhead | -4.20 | -4.20 | ADR 0007; its process held 1.6 GiB on 2026-12-10 and can grow to its size |
+| `remote1` (it runs only while the laptop is away) | -0.29 | -0.75 | section 4's budget (measured 253 MiB) / its limit |
+| `home1` of the household plan | -0.25 | -0.75 | the plan's ceiling / the limit of the same role |
+| The standing headroom gate | -1.50 | -1.50 | section 16 |
+| **Left for new guests, their QEMU overhead included** | **7.46** | **6.50** | |
 
-More memory is not an option on this board: both slots hold 8 GB, and this processor generation cannot use 16 GB DDR3 modules, whatever the firmware reports as its maximum. Disk: the thin pool has 190.7 GiB, 3 % used. The SSD has room for systems and databases, not for a photo library or media.
+More memory: both of the board's two slots hold 8 GB. The firmware reports a maximum of 32 GB, which would need 16 GB DDR3 modules; whether this board and processor take them is not checked, and such modules are rare. **To verify on the board's and the processor's specification pages before counting on it** (decision N2). Disk: the thin pool has 190.7 GiB, 3 % used; the SSD has room for systems and databases, not for a photo library or media. Measured on 2026-12-10: the board has USB 2.0 controllers only, and its SATA controller reports six ports with one in use (the SSD, at 3 Gbit/s); how many of them have a connector on the board is to check.
 
 ## Three shapes
 
@@ -26,7 +26,7 @@ More memory is not an option on this board: both slots hold 8 GB, and this proce
 |---|---|---|---|
 | What | Two Talos VMs (control plane and worker) and the full platform of section 5, applications in Phase 14 | One Talos VM: control plane and workloads together, with a lean platform (Cilium, Argo CD, cert-manager, Traefik, storage, the PostgreSQL operator). Monitoring, OpenBao, identity and logs come later, as memory shows it allows | One Debian VM in the servers network, Docker Compose, configured by Ansible like `stg1`, image versions pinned and moved by Renovate pull requests |
 | Needs | 12.4 GiB (12.0 and 0.4 overhead in the plan; 11.4 with the control plane trimmed to 2.5 and the worker at 8.5) | 6.7 GiB (a 6.5 GiB VM) | 4.2 GiB (a 4 GiB VM) to start; 6.2 with Immich |
-| Fits beside `stg1` | **No.** Short by about 4 GiB. Fits only if `stg1` leaves Node 1, and then with 0.26 GiB to spare | Yes, with 0.76 GiB left | Yes, with 3.26 GiB left |
+| Fits beside `stg1` (by working sets / by limits) | **No.** Short by about 4 GiB either way. Fits only if `stg1` leaves Node 1: 0.26 GiB to spare by working sets, 0.70 short by limits | Only just: 0.76 GiB left by working sets, **0.20 short by limits** | Yes: 3.26 / 2.30 GiB left |
 | Memory for applications | about 1.9 GiB once the whole platform runs (8.5 GiB worker, platform 5.24 GiB, 10 % burst reserve) | about 2.7 GiB with the lean platform; about 1.5 once monitoring is added; less with OpenBao and identity | about 2.6 GiB inside the VM after the first three applications; the VM grows into the 3.26 GiB left |
 | First application usable | after Phases 5 to 13: months | after the cluster, Argo CD, ingress and TLS: weeks | after the VM, the proxy and TLS: days |
 | What you learn | the whole platform, in the designed order | Kubernetes, GitOps with Argo CD, Talos, Cilium: the core of the platform | Linux, Ansible, Compose, TLS, backups, reverse proxies. Not Kubernetes |
@@ -57,7 +57,7 @@ What this means: Home Assistant, the password manager and Obsidian sync fit easi
 ## Recommendation: C now, Kubernetes as a learning track beside it
 
 1. **C, an applications VM.** It gives you Home Assistant, the password manager and Obsidian sync soon, built the way `stg1` was built (OpenTofu module, pve1's firewall on the device, an Ansible role, pinned versions, nightly backup, a fence test), so most of the work is already proven. Each application is one pull request: its Compose file pinned by digest, its backup, its restore test, its documentation.
-2. **Kubernetes as a learning track.** Not on Node 1 while `stg1` holds 4 GiB: B and C together need 10.9 GiB of the 7.46. Two ways: a throwaway Talos cluster on the workstation's Hyper-V when you want to learn, which risks nothing at home; or, once `stg1` moves off Node 1, B or A on Node 1, with the applications moving in one at a time.
+2. **Kubernetes as a learning track.** Not on Node 1 while `stg1` holds 4 GiB: B and C together need 10.9 GiB of the 6.50 to 7.46. Two ways: a throwaway Talos cluster on the workstation's Hyper-V when you want to learn, which risks nothing at home; or, once `stg1` moves off Node 1, B or A on Node 1, with the applications moving in one at a time.
 3. **The household plan stays as approved** and becomes the way to reach the applications from away: its listener rule E20 points at the applications VM's proxy. Its lockdown step (H.4) is worth doing early, because it protects everything after it.
 
 Why not B: it buys Kubernetes on Node 1 at the price section 4 already refused (one node, upgrades as outages, the API starved by applications), and it leaves no room for anything beside it. Why not A: it does not fit while `stg1` is there, and its first application is months away, against your stated preference.
@@ -80,10 +80,10 @@ Why not B: it buys Kubernetes on Node 1 at the price section 4 already refused (
 | # | Decision | Recommended | Alternatives |
 |---|---|---|---|
 | N1 | The shape | C now, with Kubernetes on the workstation as a learning track | B, or A once `stg1` moves |
-| N2 | `stg1` on Node 1 (B60) | Stays at 4 GiB while the company needs it; revisit when its production moves or the team grows | Shrink it to 3 GiB (frees 1 GiB); move it to a cloud VM |
+| N2 | `stg1` on Node 1 (B60), and more memory | Stays at 4 GiB while the company needs it; revisit when its production moves or the team grows. Before any purchase, check whether the board and processor take 16 GB modules | Shrink it to 3 GiB (frees 1 GiB); move it to a cloud VM; 2 x 16 GB if the specifications allow, which changes every figure here |
 | N3 | Home Assistant's form | A container: in Git, updated by pull request | The appliance as a VM, 2 GiB fixed, with add-ons, updating itself outside Git |
 | N4 | The first applications, in order | Home Assistant, Vaultwarden, Syncthing | Your order |
-| N5 | Storage for photos, media and the drive | Tell me which storage devices you have. Node 1's board has SATA ports and only USB 2.0, so an internal disk is the way; USB 2.0 is too slow for a library | Wait; or keep photos on Ente with the originals in a cloud bucket |
+| N5 | Storage for photos, media and the drive | Tell me which storage devices you have. Node 1's board has free SATA ports (to count on the board) and only USB 2.0, so an internal disk is the way; USB 2.0 is too slow for a library | Wait; or keep photos on Ente with the originals in a cloud bucket |
 | N6 | Identity | None yet: each application's own login with a second factor. Pocket ID when three applications have logins | Authentik now (about 0.7 GiB) |
 | N7 | Order against the household plan | The lost-laptop drill (B30), then C.0 to C.5, then the household path H.1 to H.5 with E20 to `apps1`, with H.4 (lockdown) as soon as you want it | The household path first |
 
