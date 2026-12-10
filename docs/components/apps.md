@@ -42,6 +42,26 @@ From nothing, at home, with an operator session:
 1. `just pve-apply --check --diff`: only the pool, the token's right on it and `5030.fw` may differ. Then `just pve-apply` and `just test-token`.
 2. `just tofu apps init`, `just tofu apps plan -out=/dev/shm/apps1.tfplan` (one to add), `just tofu apps apply /dev/shm/apps1.tfplan`: the VM, created stopped. Commit the state copy in the private repository.
 3. `just pve-apply --check --diff` must show nothing for `5030.fw` (Proxmox reads a guest's firewall file only once the guest exists).
+4. `just openwrt-apply router-m30`: E26, E27 and the zone's local answer (step C.2). Then `ssh ops@10.0.10.10 sudo qm start 5030`, and read pve1's memory (`free -m`) against the 1.5 GiB gate.
+5. `ssh -o StrictHostKeyChecking=accept-new -o HostKeyAlias=apps1 ops@10.0.50.30 true` (remembers the host key), then `just test-apps` and `just test-staging`.
+
+## Fences
+
+What stands between the applications and the rest of the home is outside the VM: the router's zone `servers` and pve1's filter on the VM's device. That filter locks the source address and MAC, drops both ways, and repeats the router's ports.
+
+`just test-apps` covers four parts:
+- what pve1 stores for guest 5030;
+- the filter as pve1 reads it;
+- probes from inside the VM: the internet open on tcp 443 only, lookups at the router and at the two public resolvers only, and every address at home closed, including the staging VM and the ESP32;
+- probes from the workstation: SSH open, 443 reachable, and every other port closed.
+
+Before the proxy runs, port 443 answers with a refusal. The router answers a port it does not admit with a refusal too, so the row reads "reachable" until step C.3, and must then read "open".
+
+`just test-staging` probes the VM's ports 22 and 443 from the staging VM; both must be closed.
+
+## Name
+
+At home the router answers every name under the lab's zone with 10.0.50.30 (`dhcp.j2`, `lab_zone` in the private inventory). Clients that bypass the router's resolver get no answer: Android's Private DNS, a browser's own DoH, and the workstation's dnscrypt-proxy. Turn Private DNS off on phones at home, or add the names to those clients.
 
 ## Removal
 
