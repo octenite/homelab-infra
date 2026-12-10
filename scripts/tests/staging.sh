@@ -114,7 +114,7 @@ for p in 22 80 443; do probe 10.0.40.1 $p; done
 # networks, the router's other addresses, the backup server's forward.
 for t in "10.0.10.10 22" "10.0.10.10 8006" "10.0.10.10 9100" "10.0.10.1 22" "10.0.10.1 443" "10.0.10.2 22" "10.0.10.3 22" \
 	"192.168.1.53 22" "192.168.1.53 443" "192.168.1.1 80" "192.168.1.196 8007" "192.168.1.196 3389" "192.168.1.197 22" \
-	"10.0.30.1 22" "10.0.30.10 22" "10.0.31.1 53" "10.0.50.1 22" "10.0.60.1 53" "10.0.99.1 22"; do
+	"10.0.30.1 22" "10.0.30.10 22" "10.0.31.1 53" "10.0.50.1 22" "10.0.50.30 22" "10.0.50.30 443" "10.0.60.1 53" "10.0.99.1 22"; do
 	probe $t
 done
 # The internet on a port the zone does not name.
@@ -155,6 +155,8 @@ done <<'EOF'
 10.0.30.10 22 the administration container
 10.0.31.1 53 the household remote network
 10.0.50.1 22 the servers network
+10.0.50.30 22 the applications machine's SSH
+10.0.50.30 443 the household's applications
 10.0.60.1 53 the devices network
 10.0.99.1 22 the hypervisor on the direct link
 1.1.1.1 53 the internet on a port the zone does not name

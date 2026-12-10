@@ -358,7 +358,7 @@ Why this plan: keeping 192.168.1.0/24 as VLAN 20 means no household device is re
 | from \ to | WAN | mgmt 10 | trusted 20 | remote 30 | servers 50 | iot 60 | guest 70 | router input |
 |---|---|---|---|---|---|---|---|---|
 | mgmt 10 | E11 | - | deny, E14 | deny | deny, E12 | deny | deny | DNS/NTP/ICMP only |
-| trusted 20 | allow | deny, E2 | - | deny, E17 | deny, E3, E4 | deny, E9 | deny | DHCP/DNS/NTP/ICMP; tcp 22 only per E1 |
+| trusted 20 | allow | deny, E2 | - | deny, E17 | deny, E3, E4, E26, E27 | deny, E9 | deny | DHCP/DNS/NTP/ICMP; tcp 22 only per E1 |
 | remote 30 | E16 | deny, E15 | deny | - | deny | deny | deny | DNS only |
 | servers 50 | E5 | deny, E6, E7, E13 | deny | deny | - | deny | deny | DNS/NTP/ICMP; 9100 per E7 |
 | iot 60 | E8 | deny | deny | deny | deny | - | deny | DHCP/DNS/NTP |
@@ -392,11 +392,12 @@ Each exception is one commented rule in Git carrying its ID:
 - **E18 to E22** are reserved by the household plan of Phase R (`docs/phases/phase-r-household-plan.md`) and not written.
 - **E23** the staging VM 10.0.40.10 -> WAN tcp 22, 80, 443, 465, 587, 7844 and udp 7844 (ADR 0007): package sources, container registries and GitHub, git over SSH, mail submission, and Cloudflare's tunnel port. The same private ranges are excluded as in E16, so the rule leads to the internet and to nothing at home. Every rule of the zone `dmz` names the one address; besides this one the zone has only name lookups and time at 10.0.40.1. The hypervisor's own filter on the VM's network device repeats all of it from outside the VM.
 - **E24** workstation -> 10.0.40.10 tcp 22: the VM is configured from home. By source address (X9); key-only. No other rule leads into the zone: the VM's users reach it through the tunnel, which is outbound traffic of E23.
-- **E25 to E28** are reserved for the applications VM 10.0.50.30 (ADR 0008) and are written with the steps that build it:
-  - E25: outbound to the internet (step C.2). Whether E5 as written already covers it is checked then.
-  - E26: trusted -> tcp 443 on the VM's proxy (C.2).
-  - E27: workstation -> tcp 22 (C.2).
-  - E28: the VM -> the IoT devices that Home Assistant controls (C.4).
+- **E25 to E28** belong to the applications VM 10.0.50.30 (ADR 0008):
+  - E25: outbound to the internet. **No rule of its own:** E5 names no source, so it already gives the VM tcp 443 and the two public resolvers. That is all it needs: Debian's mirrors are on HTTPS (read on `stg1`, same image, 2026-12-10). The hypervisor's filter for the device (`guest-apps.fw.j2`) repeats E5 for this one address.
+  - E26: trusted -> 10.0.50.30 tcp 443, the household to the VM's reverse proxy. No port 80, so nothing is ever sent in the clear.
+  - E27: workstation -> 10.0.50.30 tcp 22. By source address (X9); key-only.
+  - E28: the VM -> the IoT devices that Home Assistant controls. Reserved; written with step C.4.
+  - `just test-apps` reads both filters back and probes from inside the VM and from the workstation. `just test-staging` also probes the VM's two ports from the staging VM, which must find them closed.
 
 E6 and E7 are written for the worker address, but with `bpf.masquerade` every pod's traffic leaves the cluster with that address, so at the router and at `pve-firewall` "the worker" means "any pod". The discriminating control is Cilium egress policy, which is why it is enforced (Phase 6) before the CSI token is installed (Phase 7), and why the tokens themselves are scoped (X16).
 
@@ -408,6 +409,10 @@ Admin exceptions E1-E3 are IP-based and spoofable inside VLAN 20 (X9). They are 
 - Names: household applications are `app.<zone>`, admin interfaces are `name.admin.<zone>`. On the router: `list address '/<zone>/10.0.50.200'`, `list address '/admin.<zone>/10.0.50.201'` and `list address '/pve1.<zone>/10.0.10.10'`; dnsmasq answers with the most specific domain, so no ordering trick is needed. dnsmasq never forwards names under an `address=` domain, which is why `<zone>` must hold nothing else (Q5).
 - Clients that bypass the router's resolver (Android Private DNS, browser DoH, Node 2's dnscrypt-proxy [VERIFIED installed]) would get NXDOMAIN for every lab name. Two DNS-only (not proxied) wildcard records are therefore published in Cloudflare by OpenTofu: `*.<zone>` -> 10.0.50.200 and `*.admin.<zone>` -> 10.0.50.201. They disclose two private addresses and nothing else. The local `address=` entries stay, so names resolve with the WAN down (rule 3), and `list rebind_domain '/<zone>/'` is set because forwarded answers for the zone now contain private addresses [R-v]. Alternative if the owner does not want private addresses in public DNS (Q5): keep the zone local-only, serve the `use-application-dns.net` canary from dnsmasq and document "Private DNS off on the home SSID".
 - cert-manager runs with `--dns01-recursive-nameservers=1.1.1.1:53,9.9.9.9:53` and `-only` [R-v], opened in E5 and in Cilium.
+- **Until the cluster exists (ADR 0008):**
+  - The router answers `list address '/<zone>/10.0.50.30'`: every name under the zone goes to the applications VM's proxy (`dhcp.j2`; the zone's name is in the private inventory as `lab_zone`).
+  - The proxy's certificate client asks the same two resolvers of E5 and does not query the zone's own nameservers, which E5 does not admit.
+  - The public wildcard records above are not published yet. A client that bypasses the router's resolver gets no answer for lab names.
 - Existing DNS policy, kept [VERIFIED present today]: the router redirects all LAN DNS on port 53 to itself, rejects DNS-over-TLS towards the internet, and resolves upstream through a local smartdns instance. The redirect is applied per client VLAN. The servers VLAN is exempt for the two resolvers of E5, otherwise cert-manager's self-check would be answered by the router.
 - NTP: the M30 serves every zone except guest and the two remote-access zones (a container takes its clock from the hypervisor's kernel). Its NTP server role is off today [VERIFIED] and is enabled by Ansible; the devices' time zone setting (UTC today) is left alone. The M30 has no battery-backed clock, so after a power cut with the WAN slow or down it has no valid time to serve. The hypervisor, which has an RTC, is therefore the second source for the two Talos nodes (E13, chrony `local stratum 10`); etcd, kubelet certificates and OIDC tokens then agree on one clock even without the internet. Phase 8 gate: power-cycle everything with the WAN unplugged; the cluster returns healthy and clocks agree.
 

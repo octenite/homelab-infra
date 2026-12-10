@@ -1,6 +1,6 @@
 {# Managed by Ansible. Source of truth: this template plus the private inventory.
    Policy: docs/ARCHITECTURE.md section 6. Default deny between all zones and
-   towards the router. Every allow below carries the ID of its exception (E1 to E17, E23, E24; E18 to E22 are the household plan's)
+   towards the router. Every allow below carries the ID of its exception (E1 to E17, E23, E24, E26, E27; E18 to E22 are the household plan's; E25 is covered by E5 and has no rule of its own; E28 arrives with Home Assistant)
    or the word Router for a service the router itself offers to a zone. #}
 {# The operator workstation holds two reserved addresses: its dock port and
    its Wi-Fi adapter (decision 2026-10-06; one shared address deadlocked
@@ -18,6 +18,9 @@
 {% set remote1 = '10.0.30.10' %}
 {# The staging VM (ADR 0007). Its rules name this one address too. #}
 {% set stg1 = '10.0.40.10' %}
+{# The applications VM (ADR 0008) in the servers network. Its rules name this
+   one address. Outwards it uses the zone's E5, written for the whole zone. #}
+{% set apps1 = '10.0.50.30' %}
 {# "wan" as a destination is whatever leaves through the WAN port, and that
    includes the provider's own private networks and its modem. A rule that
    means the internet excludes these ranges. #}
@@ -431,6 +434,33 @@ config rule
 {% endfor %}
 	option dest 'dmz'
 	option dest_ip '{{ stg1 }}'
+	option proto 'tcp'
+	option dest_port '22'
+	option family 'ipv4'
+	option target 'ACCEPT'
+
+{# The applications VM (ADR 0008). The household reaches its reverse proxy
+   on 443 only: no port 80, so nothing is ever sent in the clear, and no other
+   port of the VM. The workstation configures it over SSH. Nothing else leads
+   in, and the VM reaches no other zone at home. #}
+config rule
+	option name 'E26-trusted-to-apps1-https'
+	option src 'lan'
+	option dest 'servers'
+	option dest_ip '{{ apps1 }}'
+	option proto 'tcp'
+	option dest_port '443'
+	option family 'ipv4'
+	option target 'ACCEPT'
+
+config rule
+	option name 'E27-workstation-to-apps1-ssh'
+	option src 'lan'
+{% for w in workstations %}
+	list src_ip '{{ w }}'
+{% endfor %}
+	option dest 'servers'
+	option dest_ip '{{ apps1 }}'
 	option proto 'tcp'
 	option dest_port '22'
 	option family 'ipv4'

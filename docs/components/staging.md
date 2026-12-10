@@ -90,7 +90,7 @@ A vendor version bump is a pull request that changes the version in `group_vars/
 
 What stands between the team and the home is outside the VM, where they cannot change it: the router's zone and pve1's filter on the VM's device (source address and MAC locked, DROP both ways, the same port list). The VM has no filter of its own on purpose: whoever deploys to it is root there.
 
-`just test-staging` (53 checks): the stored configuration, the filter as pve1 reads it, and probes from inside the VM. It must find every address at home closed (pve1, the router on each network, the access points, the workstation's ports, the other zones, the direct link), name lookups possible only at the router, and the internet open only on the listed ports. Passed 53/53 on 2026-11-14.
+`just test-staging` (55 checks): the stored configuration, the filter as pve1 reads it, and probes from inside the VM. It must find every address at home closed (pve1, the router on each network, the access points, the workstation's ports, the other zones, the applications VM's two ports, the direct link), name lookups possible only at the router, and the internet open only on the listed ports. Passed 53/53 on 2026-11-14, before the two probes of the applications VM were added (ADR 0008).
 
 ## Security considerations
 
