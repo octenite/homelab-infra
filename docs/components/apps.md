@@ -55,7 +55,7 @@ What stands between the applications and the rest of the home is outside the VM:
 - probes from inside the VM: the internet open on tcp 443 only, lookups at the router and at the two public resolvers only, and every address at home closed, including the staging VM and the ESP32;
 - probes from the workstation: SSH open, 443 reachable, and every other port closed.
 
-Before the proxy runs, port 443 answers with a refusal. The router answers a port it does not admit with a refusal too, so the row reads "reachable" until step C.3, and must then read "open".
+Before the proxy runs, port 443 answers with a refusal. The router answers a port it does not admit with a refusal too, so until something listens the row only requires "reachable". Once the VM reports a listener on 443, the row requires "open" from the workstation, which proves E26 through the router and pve1.
 
 `just test-staging` probes the VM's ports 22 and 443 from the staging VM; both must be closed.
 

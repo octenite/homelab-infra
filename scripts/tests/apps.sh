@@ -134,6 +134,8 @@ dnsq() { # <server> : does a plain lookup at that server get an answer?
 echo "dns 1.1.1.1 $(dnsq 1.1.1.1)"
 echo "dns 8.8.8.8 $(dnsq 8.8.8.8)"
 ip -6 addr show scope global | grep -q inet6 && echo "ipv6 global yes" || echo "ipv6 global no"
+# Whether something listens on the VM's 443 (the proxy, published by Docker).
+ss -Hltn 'sport = :443' | grep -q . && echo "proxy listening yes" || echo "proxy listening no"
 EOF
 )
 p() { sed -n "s/^tcp $1 $2 //p" <<<"$probes" | head -n 1; }
@@ -190,11 +192,16 @@ wclosed() { case "$(wprobe "$1")" in filtered | refused) echo closed ;; *) wprob
 ok "SSH (E27)" open "$(wprobe 22)"
 # Before the proxy runs, the port answers with a refusal from the machine
 # itself: the fences let the packet through and nothing listens. The router
-# answers a port it does not admit with a refusal too, so this row cannot
-# tell the two apart until the proxy listens; then it must read "open".
+# answers a port it does not admit with a refusal too, so the two cannot be
+# told apart then. Once the machine reports a listener, the port must be
+# open from here: that is the proof of E26 through the router and pve1.
 https=$(wprobe 443)
-case "$https" in open | refused) https=reachable ;; esac
-ok "the proxy's port 443 (E26)" reachable "$https"
+if grep -qx 'proxy listening yes' <<<"$probes"; then
+	ok "the proxy's port 443 (E26), the proxy listening" open "$https"
+else
+	case "$https" in open | refused) https=reachable ;; esac
+	ok "the proxy's port 443 (E26), nothing listening yet" reachable "$https"
+fi
 ok "plain HTTP" closed "$(wclosed 80)"
 ok "any other port" closed "$(wclosed 8123)"
 
