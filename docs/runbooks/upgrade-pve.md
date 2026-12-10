@@ -56,8 +56,11 @@ Needed: the workstation on one of its two addresses, the repository in WSL. The 
 3. Reboot when a kernel or firmware package was installed, or when `/var/run/reboot-required` exists (step 5 of "Before", or after this upgrade).
 
    ```sh
-   ls /var/run/reboot-required && sudo reboot
+   cat /var/run/reboot-required.pkgs
+   sudo reboot
    ```
+
+   The first command names what asked for the reboot; an upgrade that installed a kernel or firmware package reboots even when it names nothing.
 
    Guests stop during the reboot. `stg1` starts again by itself (start at boot); `remote1` stays stopped unless the laptop is away (decision D12), and a host upgrade is never done from away.
 
