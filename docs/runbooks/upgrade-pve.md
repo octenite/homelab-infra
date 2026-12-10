@@ -1,10 +1,12 @@
 # Runbook: upgrade the Proxmox VE host
 
-Use this in the monthly maintenance window. Proxmox packages are not upgraded unattended. Only Debian security updates install themselves.
+Use this in the monthly maintenance window. Proxmox packages are not upgraded unattended. Only Debian security updates install themselves, and they never reboot the host: when one of them needs a reboot (a new C library, D-Bus, OpenSSL in a running daemon), the host writes `/var/run/reboot-required` and waits for this runbook.
+
+The host carries a guest that other people use: the staging VM `stg1` (guest 4010, `docs/components/staging.md`). A reboot stops it for a few minutes. Tell its developers the time beforehand.
 
 ## Before
 
-Needed: the workstation on one of its two addresses, the repository in WSL, the backup server VM running.
+Needed: the workstation on one of its two addresses, the repository in WSL. The backup server VM does not have to run: the check below reads pve1's own record of last night's backup.
 
 1. Open a session.
 
@@ -18,16 +20,22 @@ Needed: the workstation on one of its two addresses, the repository in WSL, the 
    just pve-apply
    ```
 
-3. Confirm a host-configuration backup from the previous night exists. Guest backups join this check in Phase 5.
+3. Confirm last night's backup of the host configuration and of the guests in `pve_backup_guests` (today `stg1`).
 
    ```sh
    export SSH_AUTH_SOCK="$HOME/.ssh/homelab-agent.sock"
-   ssh ops@10.0.10.10 sudo pbs-host-restore list
+   ssh ops@10.0.10.10 'sudo journalctl -t homelab --since yesterday --no-pager | grep "backed up"'
    ```
 
-   The newest snapshot carries last night's date.
+   One line from last night, `host configuration and guests 4010 backed up`. If the night was missed, open the backup VM's management window and back up first.
 
-4. Read the release notes of the versions about to be installed.
+4. Read the release notes of the versions about to be installed. A new minor version of Proxmox VE (9.2 to 9.3) has its own notes on the vendor's roadmap page.
+
+5. Note what already waits for a reboot.
+
+   ```sh
+   ssh ops@10.0.10.10 'cat /var/run/reboot-required.pkgs 2>/dev/null; uname -r'
+   ```
 
 ## Upgrade
 
@@ -45,13 +53,13 @@ Needed: the workstation on one of its two addresses, the repository in WSL, the 
    sudo apt full-upgrade
    ```
 
-3. Reboot only if a kernel or firmware package was installed.
+3. Reboot when a kernel or firmware package was installed, or when `/var/run/reboot-required` exists (step 5 of "Before", or after this upgrade).
 
    ```sh
-   sudo reboot
+   ls /var/run/reboot-required && sudo reboot
    ```
 
-   Guests stop during the reboot. Until the cluster exists, nothing else is affected.
+   Guests stop during the reboot. `stg1` starts again by itself (start at boot); `remote1` stays stopped unless the laptop is away (decision D12), and a host upgrade is never done from away.
 
 ## After
 
@@ -73,14 +81,27 @@ Needed: the workstation on one of its two addresses, the repository in WSL, the 
    just pve-apply
    ```
 
-4. Record the versions in the gate record of the current phase.
-5. Close the session.
+4. The API token's scope and the guests' declared state survived the new release: the scope test passes, and no OpenTofu root shows a change.
+
+   ```sh
+   just test-token
+   for r in pve remote staging; do just tofu "$r" plan; done
+   ```
+
+5. The staging VM is back and its fences hold.
+
+   ```sh
+   just test-staging
+   ```
+
+6. Record the date and the versions in `docs/components/proxmox.md`, "Upgrades".
+7. Close the session.
 
    ```sh
    just session-end
    ```
 
-The upgrade worked when steps 1 to 3 pass.
+The upgrade worked when steps 1 to 5 pass.
 
 ## If something breaks
 
