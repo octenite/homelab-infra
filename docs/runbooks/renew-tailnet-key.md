@@ -1,6 +1,6 @@
 # Runbook: renew the laptop's or the phone's place in the tailnet
 
-Status: written in Phase R step R.11; **corrected on 2026-12-10** after reading the client's source at 1.102.4 and 1.106.4, the version installed since 2026-12-05 (backlog B58, B64). **Not yet run:** the first key expires on 2027-01-08 (the laptop, enrolled 2026-10-10), the phone's about then (read it in the console). Steps marked "to verify" are read from the vendor's documentation and source, not seen in this lab; the first renewal at home verifies them and corrects this runbook.
+Status: written in Phase R step R.11; **corrected on 2026-12-10** after one reading of the client's source at 1.102.4 and 1.106.4, the version installed since 2026-12-05 (backlog B58, B64). That reading was done once, by one reader, with medium confidence on what the devices will do and part of one large file unread; the corrections only add reads and safer commands, so they hold even where the reading is wrong. **Not yet run:** the first key expires on 2027-01-08 (the laptop, enrolled 2026-10-10), the phone's about then (read it in the console). Steps marked "to verify" are read from the vendor's documentation and source, not seen in this lab; the first renewal at home verifies them and corrects this runbook.
 
 The owner's devices hold a key that expires after 90 days (decision D7). The container's key does not expire (exception X27). An expired device is still listed but cannot connect until its owner signs in again.
 
@@ -24,7 +24,7 @@ The laptop can sign itself even when it is locked out: signing needs only that i
 
 ### Before: read the signatures (to verify)
 
-While the client is stopped, `tailscale lock status` reports the laptop as locked out, because it has no network map to read its signature from (seen on 2026-12-10). That line means nothing until the client is connected.
+Seen on 2026-12-10 with the client stopped (backend `NoState`, the tray application not running): `tailscale lock status` reported the laptop as locked out, and still named the trusted key as its own. The cause is inferred, not proven: with no network map the client has no signature to show. Two readings settle it without connecting: the Tailscale console, **Machines**, shows a **Locked out** badge on a device that really is, and step 1 below reads the signature itself.
 
 1. Connect with a bare `tailscale up`, then read:
 
