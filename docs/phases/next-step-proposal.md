@@ -1,6 +1,10 @@
 # The step after Phase R: applications first, or the platform first
 
-Status: **proposed on 2026-12-10, not approved.** Nothing here changes `docs/ARCHITECTURE.md`, the phase list or any approved plan. The owner chooses; the chosen path then gets its own plan, an ADR and the changes to the architecture in its own pull request.
+Status: **approved on 2026-12-10.** The owner chose the recommended default of every decision below. The decisions are recorded in ADR 0008, and `docs/ARCHITECTURE.md` changes in the same pull request (step C.0).
+- **N2:** the owner confirmed that both slots are full.
+- **N5:** the owner offered Node 2's 2 TB SSD. That offer is still open as backlog B65 (see N5 below).
+
+Proposed on 2026-12-10.
 
 Why now: on 2026-10-09 the owner said they prefer applications first and the platform as they learn, and asked that no plan change until the next step is planned (`phase-r-household-plan.md`, "Hosted services"). The household plan says the planning of the step after Phase R does not wait for Phase R's gate. Since 2026-11-14 the staging VM holds 4 GiB of Node 1, which the approved budget had given to the cluster's worker (backlog B60). The approved shape no longer fits as it stands, so the choice is needed before any building.
 
@@ -18,7 +22,7 @@ VMs are counted at their size, not at what they touch today: with ballooning off
 | The standing headroom gate | -1.50 | -1.50 | section 16 |
 | **Left for new guests, their QEMU overhead included** | **7.46** | **6.50** | |
 
-More memory: both of the board's two slots hold 8 GB. The firmware reports a maximum of 32 GB, which would need 16 GB DDR3 modules; whether this board and processor take them is not checked, and such modules are rare. **To verify on the board's and the processor's specification pages before counting on it** (decision N2). Disk: the thin pool has 190.7 GiB, 3 % used; the SSD has room for systems and databases, not for a photo library or media. Measured on 2026-12-10: the board has USB 2.0 controllers only, and its SATA controller reports six ports with one in use (the SSD, at 3 Gbit/s); how many of them have a connector on the board is to check.
+More memory is not possible. Both of the board's two slots hold 8 GB, and Gigabyte's specification for the GA-H61M-S1 gives "2 x 1.5V DDR3 DIMM sockets supporting up to 16 GB of system memory" on every revision checked on 2026-12-10. The firmware's own table claims 32 GB, which the board's maker does not support. Disk: the thin pool has 190.7 GiB, 3 % used; the SSD has room for systems and databases, not for a photo library or media. Measured on 2026-12-10: the board has USB 2.0 controllers only, and its SATA controller reports six ports with one in use (the SSD, at 3 Gbit/s); how many of them have a connector on the board is to check.
 
 ## Three shapes
 
@@ -66,8 +70,8 @@ Why not B: it buys Kubernetes on Node 1 at the price section 4 already refused (
 
 | # | Step | Needs the owner | Changes a device |
 |---|---|---|---|
-| C.0 | This document approved with the decisions below; ADR 0008; the changes to sections 4, 6, 15 and 16 of the architecture in the same pull request | decisions | - |
-| C.1 | `apps1` (guest 5010, VLAN 50, 10.0.50.20, 4 GiB, 40 GiB) through the OpenTofu module of `stg1`, extended to the servers network; pve1's firewall on its device; the token's right for VLAN 50 exists already | go, at home | pve1 |
+| C.0 | This document approved with the decisions below; ADR 0008; the changes to sections 4, 15, 16, 18 and 19 of the architecture and the VLAN table of section 6 in the same pull request. The rules E25 to E28 and the exception X38 are reserved there and written with the steps that build them, as ADR 0007 did | decisions (given 2026-12-10) | - |
+| C.1 | `apps1` (guest 5030, VLAN 50, 10.0.50.30, 2 vCPU, 4 GiB, 40 GiB; id and address follow section 4's rule of VLAN then host, clear of the cluster's planned addresses) through the OpenTofu module of `stg1`, extended to the servers network; pve1's firewall on its device; the token's right for VLAN 50 exists already | go, at home | pve1 |
 | C.2 | Router: the servers zone's rules for `apps1` (outbound web for image pulls and updates; inbound from the trusted network on 443 only; from the workstation on 22). Then a fence test like `just test-staging` | go, at home | router |
 | C.3 | Ansible role: the parts of `staging_vm` that are not about developers (apt pins, Docker, unattended security updates, SSH), the reverse proxy with certificates from Let's Encrypt by DNS challenge on the lab's zone, the nightly backup with pve1's | a Cloudflare token limited to that zone's DNS, stored with `just secret-set` | `apps1` |
 | C.4 | Home Assistant in a container; the rule from `apps1` to the IoT network for the ESP32 (backlog B5) | which devices it controls | router, `apps1` |
@@ -80,13 +84,13 @@ Why not B: it buys Kubernetes on Node 1 at the price section 4 already refused (
 | # | Decision | Recommended | Alternatives |
 |---|---|---|---|
 | N1 | The shape | C now, with Kubernetes on the workstation as a learning track | B, or A once `stg1` moves |
-| N2 | `stg1` on Node 1 (B60), and more memory | Stays at 4 GiB while the company needs it; revisit when its production moves or the team grows. Before any purchase, check whether the board and processor take 16 GB modules | Shrink it to 3 GiB (frees 1 GiB); move it to a cloud VM; 2 x 16 GB if the specifications allow, which changes every figure here |
+| N2 | `stg1` on Node 1 (B60), and more memory | Stays at 4 GiB while the company needs it; revisit when its production moves or the team grows. **Chosen.** No memory upgrade: the board's 16 GB maximum is installed | Shrink it to 3 GiB (frees 1 GiB); move it to a cloud VM |
 | N3 | Home Assistant's form | A container: in Git, updated by pull request | The appliance as a VM, 2 GiB fixed, with add-ons, updating itself outside Git |
 | N4 | The first applications, in order | Home Assistant, Vaultwarden, Syncthing | Your order |
-| N5 | Storage for photos, media and the drive | Tell me which storage devices you have. Node 1's board has free SATA ports (to count on the board) and only USB 2.0, so an internal disk is the way; USB 2.0 is too slow for a library | Wait; or keep photos on Ente with the originals in a cloud bucket |
+| N5 | Storage for photos, media and the drive | Tell me which storage devices you have. Node 1's board has free SATA ports (to count on the board) and only USB 2.0, so an internal disk is the way; USB 2.0 is too slow for a library | Wait; or keep photos on Ente with the originals in a cloud bucket. **Open, backlog B65:** the owner offered Node 2's 2 TB SSD as a NAS. That disk holds the backup server's datastore and the owner's data, and decision 38 keeps it in Node 2 as the second backup copy, so it is settled before C.7 |
 | N6 | Identity | None yet: each application's own login with a second factor. Pocket ID when three applications have logins | Authentik now (about 0.7 GiB) |
 | N7 | Order against the household plan | The lost-laptop drill (B30), then C.0 to C.5, then the household path H.1 to H.5 with E20 to `apps1`, with H.4 (lockdown) as soon as you want it | The household path first |
 
 ## Not decided here
 
-The exact addresses, ports and versions: the plan of the chosen shape fixes them after reading each project's documentation for the pinned version. The guest id 5010 and the address 10.0.50.20 above are proposals; section 4's reserved ids and the servers network's address plan are checked before they are used.
+The exact addresses, ports and versions: the plan of the chosen shape fixes them after reading each project's documentation for the pinned version. The guest id 5030 and the address 10.0.50.30 were checked against section 4's id rule and section 6's address plan on 2026-12-10.

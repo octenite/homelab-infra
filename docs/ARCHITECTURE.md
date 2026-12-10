@@ -156,6 +156,16 @@ On success the script pings a healthchecks.io check (status only, no body); any 
 
 ## 4. VM layout and resource budget
 
+**Re-based on 2026-12-10 (ADR 0008).**
+- **The cluster is deferred, not cancelled.** With `stg1` holding 4 GiB (ADR 0007), the cluster's 12.0 GiB envelope below no longer fits (`docs/phases/next-step-proposal.md`, "The memory Node 1 has left").
+- **Guests on Node 1 now:**
+  - `remote1`: container 3010, running only while the laptop is away;
+  - `stg1`: VM 4010, 4 GiB;
+  - from step C.1, `apps1`: VM 5030, 4 GiB, VLAN 50, 10.0.50.30.
+- **Left above the 1.5 GiB gate:** 3.26 GiB counting the containers' working sets, or 2.30 counting their limits.
+- **No memory upgrade is counted.** The board has two slots, both full with 8 GB, and Gigabyte's specification for the GA-H61M-S1 gives 16 GB as its maximum.
+- **The tables and the topology decision below remain the design for when Kubernetes comes to Node 1.** That needs `stg1` off Node 1 or a smaller cluster, and a plan of its own that the owner approves.
+
 **Guests on Node 1 [PROPOSAL].**
 
 | Guest | vCPU | RAM (fixed, balloon off) | Disk (thin) | VLAN | Purpose |
@@ -183,7 +193,7 @@ On success the script pings a healthchecks.io check (status only, no body); any 
 
 Rules: no ballooning, no overcommit, KSM off, so nothing is counted twice or assumed back. If measured "host used minus guests" exceeds 1.90 GiB, the worker shrinks by the difference through its OpenTofu variable; headroom is never traded away, because a host OOM kills a Talos VM. The remote-access container of Phase R (`remote1`) has a limit of 768 MiB since step R.8 (256 MiB was killed by its first package install), which counted in full would leave about 1.0 GiB; a container's memory is a limit, not a reservation, and its highest working set is measured in the phase's memory drill, which starts in step R.10 and stays open after it (backlog B49). That figure replaces the limit in the count of the measured host, `docs/phases/phase-r-plan.md`, "Cost on Node 1": Linux 15.54 GiB, the host without guests 1.85 GiB (measured 2026-10-07, section 16), guests 11.90 GiB (3.0 + 8.5 + 0.40 overhead). Those figures leave 0.29 GiB (297 MiB) for the container before the 1.5 GiB gate fails; above that, the gate holds only with a worker smaller than 8.5 GiB. The planning table above, with the worker at 9.0 GiB, would leave 205 MiB.
 
-**Guest ids.** A container's id is fixed in code: the hypervisor's firewall file for the guest is named after it. `3010` is `remote1` (VLAN 30, host 10); the household container will be `3110`. Ids 9900 to 9909 are reserved for the throwaway probes of the tests (`scripts/tests/token-scope.sh`, `scripts/tests/nesting-probe.sh`) and never hold a real guest. Containers are created through the OpenTofu module `modules/pve-lxc`, whose variables carry the placement rule (which pool, which VLAN); `tofu validate` and a CI test refuse anything else, which is the first of the three controls of section 3 as far as containers go.
+**Guest ids.** A container's id is fixed in code: the hypervisor's firewall file for the guest is named after it. `3010` is `remote1` (VLAN 30, host 10); the household container will be `3110`. VMs follow the same rule: `4010` is `stg1` (VLAN 40, host 10) and `5030` will be `apps1` (VLAN 50, host 30; ADR 0008). Ids 9900 to 9909 are reserved for the throwaway probes of the tests (`scripts/tests/token-scope.sh`, `scripts/tests/nesting-probe.sh`) and never hold a real guest. Containers are created through the OpenTofu module `modules/pve-lxc`, whose variables carry the placement rule (which pool, which VLAN); `tofu validate` and a CI test refuse anything else, which is the first of the three controls of section 3 as far as containers go.
 
 **Measured.** Linux sees 15918 MiB, close to the assumed 15.60 GiB. The idle default install used about 1.65 GiB on 2026-10-05. The reinstalled and configured host, without guests, used 1.55 to 1.9 GiB over several readings on 2026-10-06. That is above the 1.10 GiB estimated for "PVE services, kernel, slab" and above the Phase 3 gate of 1.5 GiB. Those readings predate the exporters, the backup timers and the keep-alive, so the baseline is measured again before Phase 5; that re-measurement is open. With the host at about 1.65 GiB the committed total is about 14.45 GiB and headroom falls to about 1.1 GiB, below the 1.5 GiB gate. The rule above therefore applies: the worker is created at 8.5 GiB instead of 9.0, which takes 0.5 GiB from application room (2.31 GiB practical becomes about 1.8). The tables keep the planning figures until the re-measurement.
 
@@ -319,7 +329,7 @@ Levers, in order: trim `talos-cp-1` to 2.5 GiB and give the worker 9.5 (+0.5 GiB
 | 30 | remote | 10.0.30.0/24 | .1 | Phase R: the administration container `remote1` at .10 and nothing else; static only, no DHCP, no IPv6 on the router's side |
 | 31 | home_remote | 10.0.31.0/24 | .1 | Phase R, household path: laid empty in step R.5, in no firewall rule; the container `home1` at .10 arrives with the household plan |
 | 40 | dmz | 10.0.40.0/24 | .1 | Staging (ADR 0007, 2026-11-14): the VM `stg1` at .10 and nothing else; static only, no DHCP, no IPv6 on the router's side. Reserved until then, because under CGNAT there is no inbound path to place in a DMZ: the VM's visitors arrive inside a tunnel it dials out |
-| 50 | servers | 10.0.50.0/24 | .1 | Talos VMs, API VIP, LoadBalancer pool |
+| 50 | servers | 10.0.50.0/24 | .1 | Talos VMs, API VIP, LoadBalancer pool. From step C.1 (ADR 0008): the applications VM `apps1` at .30, static, outside the cluster's planned addresses |
 | 60 | iot | 10.0.60.0/24 | .1 | ESP32 and future devices, SSID `iot` |
 | 70 | guest | 10.0.70.0/24 | .1 | SSID `guest`, client isolation |
 | - | p2p | 10.0.99.0/29 | none | pve1 .1, Node 2 host .2, PBS VM .3 |
@@ -382,6 +392,11 @@ Each exception is one commented rule in Git carrying its ID:
 - **E18 to E22** are reserved by the household plan of Phase R (`docs/phases/phase-r-household-plan.md`) and not written.
 - **E23** the staging VM 10.0.40.10 -> WAN tcp 22, 80, 443, 465, 587, 7844 and udp 7844 (ADR 0007): package sources, container registries and GitHub, git over SSH, mail submission, and Cloudflare's tunnel port. The same private ranges are excluded as in E16, so the rule leads to the internet and to nothing at home. Every rule of the zone `dmz` names the one address; besides this one the zone has only name lookups and time at 10.0.40.1. The hypervisor's own filter on the VM's network device repeats all of it from outside the VM.
 - **E24** workstation -> 10.0.40.10 tcp 22: the VM is configured from home. By source address (X9); key-only. No other rule leads into the zone: the VM's users reach it through the tunnel, which is outbound traffic of E23.
+- **E25 to E28** are reserved for the applications VM 10.0.50.30 (ADR 0008) and are written with the steps that build it:
+  - E25: outbound to the internet (step C.2). Whether E5 as written already covers it is checked then.
+  - E26: trusted -> tcp 443 on the VM's proxy (C.2).
+  - E27: workstation -> tcp 22 (C.2).
+  - E28: the VM -> the IoT devices that Home Assistant controls (C.4).
 
 E6 and E7 are written for the worker address, but with `bpf.masquerade` every pod's traffic leaves the cluster with that address, so at the router and at `pve-firewall` "the worker" means "any pod". The discriminating control is Cilium egress policy, which is why it is enforced (Phase 6) before the CSI token is installed (Phase 7), and why the tokens themselves are scoped (X16).
 
@@ -755,6 +770,7 @@ planned:
 
 | X36 | People outside the household log in to a machine at home: the staging VM `stg1` (ADR 0007, `docs/components/staging.md`). Its users deploy what they like and are root on it in practice (the docker group); their way in is a third party's tunnel and login (Cloudflare Tunnel and Access, on the company's account, with the company's GitHub organisation as the identity) | The owner's company needs a staging server within days; production runs on rented servers and staging may live with home uptime | The machine is treated as hostile: its zone has no rule into any network at home (E23, E24), and the hypervisor's own filter for its device says the same from outside it; `just test-staging` probes every home address from inside and must find each one closed. Nothing at home listens on the internet. sshd asks for a key of the person's own behind Access's login; one account per developer, keys from GitHub, read again on every play run; test data only, by the owner's word. Residue: whoever controls the company's GitHub organisation or Cloudflare account decides who reaches the login prompt. Removal: the component's removal steps |
 | X37 | The tunnel, its public hostnames and the Access application for SSH are made by hand in the company's Cloudflare dashboard, not from Git (ADR 0007, decision 7) | Managing them from Git needs an API token of an account that is not the owner's, and more time than the deadline left | What exists is written down in `docs/components/staging.md` and the hostnames in the private inventory; the tunnel's token is the only secret and is SOPS-encrypted. Removal: backlog B59 (an OpenTofu root with a token scoped to the one zone and tunnel) |
+| X38 | Reserved (ADR 0008); enters with step C.3. The applications on `apps1` are deployed by Ansible from Git with Docker Compose. Argo CD does not reconcile them, so drift between Git and the VM shows only when the play runs again | Kubernetes does not fit on Node 1 beside `stg1`, and the owner wants the applications first | Images are pinned by digest and moved only by Renovate pull requests; no change is made on the VM by hand; the play runs in check mode before each change. Removal: the applications move into the cluster, one at a time, once it exists |
 
 Windows Firewall rules that `pbs-vm.ps1` maintains on the workstation (X25, X26; all inbound, all profiles, by address):
 
@@ -781,6 +797,12 @@ Windows Firewall rules that `rdp.ps1` maintains (X34; inbound, port 3389). Their
 No phase starts until the previous gate is recorded in `docs/phases/`. Standing gates from Phase 5: host headroom >= 1.5 GiB, worker free >= 10 %, host CPU idle >= 30 % over 24 h, etcd fsync p99 < 25 ms. Every component is done only when the CLAUDE.md section 27 checklist is met (in Git, automated, secrets protected, CI, monitoring, backup, docs, recovery, pinned) and, from Phase 6, when its network policies are enforced with no unexpected drops.
 
 **Status, 2026-10-07.** Phases 0 to 4 are closed; Phase 4 ran before Phase 3 by the owner's decision. Phase 3 closed on 2026-10-07. Its record is `docs/phases/phase-3.md`. The next phase is 5.
+
+**Status, 2026-12-10.**
+- Phase R is built. Its gate waits on the lost-laptop drill (B30).
+- The staging VM is running (ADR 0007).
+- **The next step is the applications VM of ADR 0008**, row C below (steps C.0 to C.7 in `docs/phases/next-step-proposal.md`), not Phase 5.
+- Phases 5 to 14 stay as designed. They wait for memory on Node 1 and for an approval of their own.
 
 | Phase 3 gate item | State |
 |---|---|
@@ -815,6 +837,7 @@ The record gated the phase on two more items, both closed on 2026-10-07: the dea
 | 15 | Disaster-recovery drill from zero, including the "both nodes lost" path and the "house lost" table-top | drill report merged; RTO/RPO measured; cold image pulls succeeded; manual-step list updated | - |
 | P | Optional: public edge (cloudflared, external Traefik, Access with an MFA provider) | external probe green; unauthenticated request blocked at the edge; admin paths not routed | +160 |
 | R | Remote administration in its own zone. **Built 2026-10-09 to 2026-11-12, before Phase 5, at the owner's request** (ADR 0005; gate record `docs/phases/phase-r.md`): the container `remote1` in VLAN 30, Tailscale in userspace mode, pve1's SSH and web interface as the only targets, running only while the laptop is away. The household part is planned and not built | section 6 conditions; reachable from mobile data; ACL negative test. Passed on 2026-11-03 from a phone hotspot (`just test-outside`, 75 checks); the lost-laptop drill is still open | a limit of 768 MiB, not a reservation; highest working set measured 253 MiB (budget 297 MiB, section 4) |
+| C | Applications before the cluster (ADR 0008, decided 2026-12-10). The VM `apps1` in VLAN 50 runs Docker Compose pushed by Ansible from Git: first Home Assistant, Vaultwarden and Syncthing, then one application at a time as storage allows | per application, the checklist of CLAUDE.md section 27; a restore test before any real data; a fence test from inside the VM, like `just test-staging`; the 1.5 GiB host gate read before each new application | not in the cluster: a 4 GiB VM, 4.2 GiB on the host |
 
 ## 17. Risks, assumptions, and decisions requiring human approval
 
@@ -869,6 +892,7 @@ The record gated the phase on two more items, both closed on 2026-10-07: the dea
 | Suggested or commonly paired tools not adopted | Tailscale (baseline), external-dns, k8s_gateway, Proxmox CCM, Velero, Barman plugin (baseline), Argo CD Image Updater / Dex / notifications, PBS exporter, Cilium Gateway, CSI LUKS, Talos disk encryption | each overlaps something present, adds no protection here, or is not needed until a later phase |
 | Ansible for all host configuration | Node 2 is configured by small idempotent PowerShell scripts in Git | it is a personal Windows workstation, not managed infrastructure |
 | CI deploys infrastructure | operator-run applies after merge | no runner can reach a CGNAT lab safely; Argo CD remains the only Kubernetes deployer |
+| Argo CD as the deployment authority; applications in Kubernetes | the first applications run in the VM `apps1` with Docker Compose, deployed by Ansible from Git (ADR 0008, X38) | the cluster does not fit beside the staging VM, and the owner wants the applications first. Images are pinned by digest and moved by Renovate pull requests, so Git stays the source. A later move into Kubernetes is a migration per application |
 
 **Reviewer findings on the three proposals that were not adopted in full, with reasons.**
 - *Fail-closed tagged-only trunk to Node 1.* Not adopted; the untagged management VLAN stays with three compensating controls and no rights by membership, because the tagged-only variant adds a two-device change to every rebuild, including under DR stress.
@@ -936,6 +960,7 @@ The record gated the phase on two more items, both closed on 2026-10-07: the dea
 | 41 | Backup fallback over the home network through a port forward on the workstation (E14; owner, 2026-10-06) | the earlier F2 with a virtual switch on the workstation's uplink; no fallback | no switch on the only uplink; works over the dock and over Wi-Fi; the hypervisor switches paths by itself | high | medium (the forward needs the block rules of X25) |
 | 42 | Backup server VM is Generation 1, installed unattended, started by hand, 4 GiB fixed; WSL capped at 5 GB (owner, 2026-10-06). Amended by the owner on 2026-10-20 (B51): 1.5 GiB fixed, below the vendor's guidance (X35), and a nightly window in place of the hand start | Generation 2 with Secure Boot (the installer cannot see its devices); automatic start with the host | the installer works; the owner controls the laptop's memory | high | high |
 | 43 | The fences on the workstation are block rules by address, checked by `just test-fences` (X25, 2026-10-06) | allow rules alone (a shared service process admits the ports from any source); rules bound to interfaces (they stop matching when a virtual adapter is created again) | block rules win over every allow rule | high | medium (a passing test is not recorded yet) |
+| 44 | Applications first, in one Debian VM with Docker Compose deployed by Ansible (`apps1`); the cluster is deferred until Node 1 has the memory; Kubernetes is learned on a throwaway cluster on the workstation (ADR 0008, owner 2026-12-10) | the approved two-VM cluster (12.4 GiB, does not fit beside `stg1`); one Talos VM (6.7 GiB, reverses decision 2, no room beside it) | measured memory; the owner's direction of 2026-10-09; most of the build is proven by `stg1` | medium: a migration per application into the cluster later | medium |
 
 ## 20. Open questions for the human
 
