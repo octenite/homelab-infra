@@ -1,0 +1,57 @@
+---
+# The applications machine (docs/adr/0008-applications-vm-first.md): a Debian
+# VM with Docker for the household's applications, behind one reverse proxy.
+# Everything here is policy. The lab's zone is lab_zone in the private
+# inventory (group_vars/all/lab.yaml); the Cloudflare token is the secret
+# apps_vm_cloudflare_dns_token in host_vars/apps1/secrets.sops.yaml. The VM
+# itself is created by OpenTofu (roots/apps); this is what runs inside it.
+#
+# Its fences are the router's zone and the hypervisor's file for guest 5030;
+# the VM has no filter of its own, as stg1 has none.
+ansible_user: ops
+ansible_become: true
+apps_vm_ops_user: ops
+apps_vm_ssh_authorized_keys: "{{ openwrt_ssh_authorized_keys }}"
+
+apps_vm_address: 10.0.50.30
+apps_vm_router: 10.0.50.1
+# The two resolvers of E5: the proxy's certificate client checks its DNS
+# record there.
+apps_vm_public_resolvers: [1.1.1.1, 9.9.9.9]
+
+# Docker from the vendor's repository, each package at one exact version, the
+# same as on stg1 (group_vars/staging.yaml; read 2026-11-14). A bump is a
+# pull request that moves both.
+apps_vm_docker_keyring_sha256: 1500c1f56fa9e26b9b8f42452a553675796ade0807cdce11975eb98170b3a570
+apps_vm_docker_packages:
+  docker-ce: "5:29.9.3-1~debian.13~trixie"
+  docker-ce-cli: "5:29.9.3-1~debian.13~trixie"
+  containerd.io: "2.4.2-4~debian.13~trixie"
+  docker-compose-plugin: "5.7.1-1~debian.13~trixie"
+apps_vm_docker_log_max_size: 20m
+apps_vm_docker_log_max_file: "3"
+
+# The reverse proxy (roles/apps_vm/tasks/proxy.yaml). The image is pinned by
+# its digest (the multi-architecture index, read from Docker Hub on
+# 2026-12-10); Renovate proposes the next version and digest together.
+# renovate: datasource=docker depName=traefik
+apps_vm_traefik_image: traefik:v3.8.1@sha256:e7db1d52872c35deece0a5094549bd49ff8f63f940b88b92b9fc6a48a80c729a
+# The proxy's user inside the container: no account on the VM has this id.
+apps_vm_proxy_uid: 65532
+apps_vm_proxy_mem_limit: 128m
+# The proxy's own name: its health answer lives there.
+apps_vm_proxy_host: "apps1.{{ lab_zone }}"
+# Traefik asks for an address for the certificate account; Let's Encrypt
+# sends no mail since 2025.
+apps_vm_acme_email: "hostmaster@{{ lab_zone }}"
+
+# 4 GiB of memory for several applications: swap is the margin between a
+# slow minute and a killed process.
+apps_vm_swap_mib: 1024
+apps_vm_journal_max_use: 500M
+# Security updates install by themselves; a kernel update restarts the
+# machine at this time (Asia/Kolkata), after the nightly backup and after
+# stg1's 04:30, so the two never restart together.
+apps_vm_timezone: Asia/Kolkata
+apps_vm_unattended_reboot: true
+apps_vm_unattended_reboot_time: "04:45"

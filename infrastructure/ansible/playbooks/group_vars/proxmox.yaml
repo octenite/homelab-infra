@@ -234,11 +234,13 @@ pve_backup_client_timeout: 900
 pve_backup_due_hours: 26
 pve_backup_due_backoff_minutes: 60
 # Guests backed up in the same nightly run, after the host's configuration,
-# with vzdump through the same storage entry (encrypted with its key). Only
-# the staging machine (ADR 0007): the administration container is rebuilt
-# from Git, not restored. The bound is for one guest's run; the first one is
-# a full copy, later ones send only changed blocks.
-pve_backup_guests: [4010]
+# with vzdump through the same storage entry (encrypted with its key): the
+# staging machine (ADR 0007) and the applications machine (ADR 0008). The
+# administration container is rebuilt from Git, not restored. A guest named
+# here that does not exist fails the night, so a guest is added only once it
+# exists. The bound is for one guest's run; the first one is a full copy,
+# later ones send only changed blocks.
+pve_backup_guests: [4010, 5030]
 pve_backup_guest_timeout: 1800
 # healthchecks.io ping on success; empty until the owner creates the account.
 pve_backup_ping_url: ""
