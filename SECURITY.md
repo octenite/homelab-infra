@@ -46,7 +46,7 @@ Status: a passing run is not recorded yet. The last recorded run, made before th
 
 ## Exceptions register
 
-The register is the table in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) section 15, IDs X1 to X29 and X32 to X35; X30 and X31 belong to the household plan of Phase R and enter it when that is built. Firewall exceptions E1 to E17 are in section 6. Exceptions added or changed since Phase 3:
+The register is the table in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) section 15, IDs X1 to X29 and X32 to X39; X30 and X31 belong to the household plan of Phase R and enter it when that is built. Firewall exceptions E1 to E17 are in section 6. Exceptions added or changed since Phase 3:
 
 | ID | Exception | State |
 |---|---|---|
@@ -63,6 +63,7 @@ The register is the table in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) sectio
 | X33 | The OpenTofu token's rights do not confine where a guest lands: with it, a guest can be placed in the management network or behind the hypervisor's own address (found 2026-10-11, Phase R step R.6) | open by the owner's decision of 2026-10-12: work goes on with the one token (item 9) |
 | X34 | Remote Desktop into the workstation from the home desktop, admitted by address; a session is the owner's administrator session on the admin machine | accepted by the owner on 2026-10-19; `scripts/node2/rdp.ps1 -Check` reads the rules back, `just test-fences` probes the port |
 | X35 | The backup server VM runs with 1.5 GiB, below the vendor's 2 GB evaluation minimum and 4 GiB recommendation (owner decision 2026-10-20, B51) | accepted; measured at 4 GiB and at 1.5 GiB on 2026-10-20 (pass), re-measured at the Phase 5 gate, with a pre-agreed step up to 2 GiB |
+| X39 | A file share on the workstation for the home desktop: one folder, read and write, one account of its own, admitted by address | accepted by the owner on 2026-12-12; `scripts/node2/share.ps1 -Check` reads the account, the share and the rules back, `just test-fences` probes the port |
 
 ## Open items
 
