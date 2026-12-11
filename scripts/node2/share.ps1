@@ -159,7 +159,7 @@ if (-not $user) {
     elseif (-not $Off) {
         $password = Read-NewPassword
         New-LocalUser -Name $Account -Password $password -FullName 'File transfer' `
-            -Description 'Opens the share Transfer from the home desktop; managed by scripts/node2/share.ps1 (homelab-infra)' `
+            -Description 'Share Transfer for the desktop; share.ps1 (X39)' `
             -PasswordNeverExpires -UserMayNotChangePassword -AccountNeverExpires | Out-Null
         $user = Get-LocalUser -Name $Account
         Step "account $Account created (in no group; it opens the share and nothing else)"
