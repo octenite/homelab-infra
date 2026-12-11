@@ -51,7 +51,8 @@ The block rule wins over any allow rule: it holds when File and Printer Sharing 
 2. The desktop, once: in File Explorer, This PC, "Map network drive". Folder `\\192.168.1.196\Transfer`, tick "Connect using different credentials", user `<workstation name>\transfer` (the workstation's name is in its Settings, System, About; the names stay out of this repository), the password from step 1, "Remember my credentials" if wanted. On Wi-Fi the workstation is `\\192.168.1.197\Transfer`, but see Troubleshooting.
 3. Checks:
    - At the desktop: copy a file in, read it back, delete it.
-   - In WSL with a session open: `just test-fences`. Port 445 on the workstation stays closed to the hypervisor and silent to the router.
+   - At the desktop, as `transfer`: `\\192.168.1.196\C$` and `\\192.168.1.196\F$` must be refused ("Access is denied"). This is what X39 rests on: the account reaches the one share and no drive.
+   - In WSL with a session open: `just test-fences`. Port 445 on the workstation stays silent to the router. The hypervisor's probe is refused by the router's zone first, so it never reaches the workstation's rule. SMB resets a connection that does not speak SMB (measured on loopback 2026-12-12), so the router's probe reads `answered` on an open port and is a real test of the block rule.
 
 `travel.ps1` closes the share for a trip and opens it again at home: `share.ps1 -Off` on `-Away`, plain on `-Home` (`docs/components/travel-mode.md`).
 

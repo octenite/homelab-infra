@@ -64,6 +64,10 @@ $problems = New-Object System.Collections.ArrayList
 function Step($msg) { [void]$changes.Add($msg); Write-Host "change: $msg" }
 function Note($msg) { Write-Host "note:   $msg" }
 function Problem($msg) { [void]$problems.Add($msg); Write-Host "NOT OK: $msg" }
+# A finding that matters while the share is open. Under -Off only a note:
+# travel.ps1 -Away refuses the trip when this script fails, and none of
+# these keeps the share from being closed.
+function Finding($msg) { if ($Off) { Note $msg } else { Problem $msg } }
 
 function ConvertTo-Number([string]$ip) {
     $b = [System.Net.IPAddress]::Parse($ip.Trim()).GetAddressBytes()
@@ -141,12 +145,12 @@ $qualified = "$env:COMPUTERNAME\$Account"
 
 # ---- the server -----------------------------------------------------------------
 $server = Get-Service LanmanServer
-if ($server.Status -ne 'Running') { Problem "the file sharing service (LanmanServer) is $($server.Status): nothing is shared" }
+if ($server.Status -ne 'Running') { Finding "the file sharing service (LanmanServer) is $($server.Status): nothing is shared" }
 $smb = Get-SmbServerConfiguration
-if ($smb.EnableSMB1Protocol) { Problem 'SMB 1 is switched on: switch it off (Windows Features, SMB 1.0/CIFS File Sharing Support)' }
+if ($smb.EnableSMB1Protocol) { Finding 'SMB 1 is switched on: switch it off (Windows Features, SMB 1.0/CIFS File Sharing Support)' }
 # With this value at 1, a local administrator's password opens the whole
 # machine over the network (C$, the service manager). Never set here.
-if ((Get-Value $UacKey 'LocalAccountTokenFilterPolicy') -eq 1) { Problem 'LocalAccountTokenFilterPolicy is 1: an administrator password from the desktop would open every drive and the service manager. Remove the value' }
+if ((Get-Value $UacKey 'LocalAccountTokenFilterPolicy') -eq 1) { Finding 'LocalAccountTokenFilterPolicy is 1: an administrator password from the desktop would open every drive and the service manager. Remove the value' }
 
 # ---- the account ------------------------------------------------------------------
 $user = Get-LocalUser -Name $Account -ErrorAction SilentlyContinue
@@ -162,7 +166,7 @@ if (-not $user) {
     }
 }
 if ($user) {
-    if (-not $user.Enabled) { Problem "the account $Account is disabled: the desktop cannot open the share (Enable-LocalUser $Account)" }
+    if (-not $user.Enabled) { Finding "the account $Account is disabled: the desktop cannot open the share (Enable-LocalUser $Account)" }
     foreach ($sid in $ForbiddenGroups) {
         $group = Get-LocalGroup -SID $sid -ErrorAction SilentlyContinue
         if (-not $group) { continue }
