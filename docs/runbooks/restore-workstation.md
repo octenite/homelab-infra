@@ -192,6 +192,12 @@ The memory budget on the workstation is 1.5 GiB (1536 MiB) fixed for the VM (exc
    powershell -ExecutionPolicy Bypass -File scripts\node2\rdp.ps1
    ```
 
+5. The file share for the home desktop (X39). It asks for the password of the account `transfer` when the account does not exist; choose a new one and type it again on the desktop ([file-share.md](../components/file-share.md), Restore). The folder `F:\Transfer` survives a reinstall of Windows if F: does:
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File scripts\node2\share.ps1
+   ```
+
 ## 5. Backup server VM
 
 Every `pbs-vm.ps1` command below runs in an elevated PowerShell, in the repository:
