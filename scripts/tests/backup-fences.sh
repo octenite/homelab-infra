@@ -166,8 +166,9 @@ EOF
 }
 for a in "${WS_ADDRS[@]}"; do
 	grep -qx "$a" <<<"$held" || continue
-	# 3389: Remote Desktop admits the home desktop's address alone (X34).
-	for p in 8007 2222 3389; do
+	# 3389 and 445: Remote Desktop and the file share admit the home desktop's
+	# address alone (X34, X39).
+	for p in 8007 2222 3389 445; do
 		got=$(router_probe "$a" "$p")
 		check router "$a" "$p" silent "${got:-error}"
 	done
