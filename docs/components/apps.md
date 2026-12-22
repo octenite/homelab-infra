@@ -93,7 +93,7 @@ Before the proxy runs, port 443 answers with a refusal. The router answers a por
 
 ## Name
 
-At home the router answers every name under the lab's zone with 10.0.50.30 (`dhcp.j2`, `lab_zone` in the private inventory). Clients that bypass the router's resolver get no answer: Android's Private DNS, a browser's own DoH, and the workstation's dnscrypt-proxy. Turn Private DNS off on phones at home, or add the names to those clients.
+At home the router answers every name under the lab's zone with 10.0.50.30 (`dhcp.j2`, `lab_zone` in the private inventory), except the zone itself and `www`. Those two are the owner's public portfolio staging site and resolve to Cloudflare. Clients that bypass the router's resolver get no answer: Android's Private DNS, a browser's own DoH, and the workstation's dnscrypt-proxy. Turn Private DNS off on phones at home, or add the names to those clients.
 
 ## Security considerations
 
