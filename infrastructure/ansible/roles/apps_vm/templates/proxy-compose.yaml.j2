@@ -1,0 +1,37 @@
+# Managed by Ansible (roles/apps_vm). The reverse proxy of ADR 0008.
+name: proxy
+services:
+  traefik:
+    # Pinned by digest; Renovate proposes a new one (group_vars/apps.yaml).
+    image: {{ apps_vm_traefik_image }}
+    restart: unless-stopped
+    # Not root, no capability, nothing writable but the certificate store:
+    # it listens on 8443 inside and the VM's 443 is published onto it.
+    user: "{{ apps_vm_proxy_uid }}:{{ apps_vm_proxy_uid }}"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: [/tmp]
+    mem_limit: {{ apps_vm_proxy_mem_limit }}
+    ports:
+      - "{{ apps_vm_address }}:443:8443"
+    environment:
+      # lego reads the token from this file (the _FILE form of
+      # CF_DNS_API_TOKEN).
+      CF_DNS_API_TOKEN_FILE: /run/secrets/cf_dns_api_token
+    secrets: [cf_dns_api_token]
+    volumes:
+      - ./traefik.yaml:/etc/traefik/traefik.yaml:ro
+      - ./dynamic:/etc/traefik/dynamic:ro
+      - ./data:/data
+    networks: [proxy]
+
+# The applications join this network by name and are reached by the proxy
+# on it; none of them publishes a port of its own.
+networks:
+  proxy:
+    name: proxy
+
+secrets:
+  cf_dns_api_token:
+    file: ./secrets/cf_dns_api_token

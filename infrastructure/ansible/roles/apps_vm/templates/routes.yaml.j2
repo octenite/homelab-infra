@@ -1,0 +1,16 @@
+# Managed by Ansible (roles/apps_vm). The proxy's own route: its health
+# answer at https://{{ apps_vm_proxy_host }}/ping. It also asks for the one
+# certificate every application shares, for the zone and every name one
+# level under it, so the first application needs no issue of its own.
+http:
+  routers:
+    proxy-ping:
+      entryPoints: [websecure]
+      rule: "Host(`{{ apps_vm_proxy_host }}`) && Path(`/ping`)"
+      service: ping@internal
+      tls:
+        certResolver: le
+        domains:
+          - main: "{{ lab_zone }}"
+            sans:
+              - "*.{{ lab_zone }}"

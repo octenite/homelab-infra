@@ -1,0 +1,24 @@
+---
+# The applications machine (docs/adr/0008-applications-vm-first.md). The
+# host part follows roles/staging_vm without its developers, tunnel and
+# runner (backlog B67: one shared role later); the proxy is new.
+- name: Packages and repositories
+  ansible.builtin.import_tasks: apt.yaml
+
+- name: Clock, swap, logs
+  ansible.builtin.import_tasks: system.yaml
+
+- name: Docker
+  ansible.builtin.import_tasks: docker.yaml
+
+- name: SSH
+  ansible.builtin.import_tasks: ssh.yaml
+
+# sshd is restarted before the proxy is touched: a failure in the tasks
+# below would otherwise lose that restart, because on the next run the file
+# is already in place and nothing asks for it again.
+- name: Apply pending service restarts before the proxy
+  ansible.builtin.meta: flush_handlers
+
+- name: The reverse proxy
+  ansible.builtin.import_tasks: proxy.yaml

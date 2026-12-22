@@ -1,0 +1,13 @@
+---
+# Configure the applications machine. Idempotent; connects as the operator
+# account that cloud-init created at the first boot. The Cloudflare token is
+# the owner's step (docs/components/apps.md).
+- name: Configure the applications machine
+  hosts: "{{ target | default('apps') }}"
+  gather_facts: true
+  become: true
+  # A restart that an earlier task requested must happen even when a later
+  # task stops the play on purpose: on the next run nothing asks for it again.
+  force_handlers: true
+  roles:
+    - role: apps_vm

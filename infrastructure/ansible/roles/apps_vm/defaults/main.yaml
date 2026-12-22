@@ -1,0 +1,9 @@
+---
+# Everything that is policy lives in playbooks/group_vars/apps.yaml. Here:
+# names and paths the tasks share.
+apps_vm_sshd_dropin: /etc/ssh/sshd_config.d/20-homelab.conf
+apps_vm_swap_file: /swapfile
+# One directory per Compose project under this root; the proxy is the first.
+apps_vm_root: /opt/apps
+apps_vm_proxy_dir: /opt/apps/proxy
+apps_vm_proxy_token_file: /opt/apps/proxy/secrets/cf_dns_api_token

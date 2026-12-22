@@ -20,14 +20,14 @@ Needed: the workstation on one of its two addresses, the repository in WSL. The 
    just pve-apply
    ```
 
-3. Confirm last night's backup of the host configuration and of the guests in `pve_backup_guests` (today `stg1`).
+3. Confirm last night's backup of the host configuration and of the guests in `pve_backup_guests` (`stg1` and `apps1`).
 
    ```sh
    export SSH_AUTH_SOCK="$HOME/.ssh/homelab-agent.sock"
    ssh ops@10.0.10.10 'sudo journalctl -t homelab --since yesterday --no-pager | grep "backed up"'
    ```
 
-   One line from last night, `host configuration and guests 4010 backed up`. If the night was missed, open the backup VM's management window and back up first.
+   One line from last night, `host configuration and guests 4010 5030 backed up`. If the night was missed, open the backup VM's management window and back up first.
 
 4. Read the release notes of the versions about to be installed. A new minor version of Proxmox VE (9.2 to 9.3) has its own notes on the vendor's roadmap page.
 
