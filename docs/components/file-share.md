@@ -1,6 +1,6 @@
 # Component: the file share for the home desktop
 
-Status: written 2026-12-12 (owner decision the same day). Applied by the owner's first elevated run of `share.ps1`, which asks for the account's password. See "Record" at the end.
+Status: applied and in use since 2026-12-12 (owner decision the same day). Four tests are still owed; see "Record" at the end.
 
 ## Purpose
 
@@ -101,3 +101,20 @@ After a reinstall of Windows: run `share.ps1`. It creates the account again and 
 3. By pull request: delete the script and this document, the travel-mode steps, the router probe of 445, and X39.
 
 ## Record
+
+Read on 2026-12-22 (pull request 78), on the workstation, on Wi-Fi:
+
+| Step | Result |
+|---|---|
+| `share.ps1` | run by the owner; the account's password was set on 2026-12-12 at 00:43 IST |
+| `share.ps1 -Check`, elevated | everything matches the script, nothing changed, exit code 0 |
+| Who the share admits | one entry: `transfer`, Allow, Change |
+| Files written through the account | `transfer` owns 1,034 files and folders in the first levels of `F:\Transfer`, all created on 2026-12-12; its last logon is that day at 19:22 IST |
+| Junctions inside the folder | none |
+
+Still owed:
+
+- The block rule from another source: `just test-fences`, with an operator session open. A probe from WSL was tried and proves nothing: an unused port was as silent as 445.
+- The drift test: switch `FPS-SMB-In-TCP` on; the router's probe stays silent, `-Check` ends with exit code 1, and a plain run switches it off.
+- A second plain run of `share.ps1`, which must change nothing.
+- At the desktop, as `transfer`: `\\192.168.1.196\C$` and `\\192.168.1.196\F$` are refused.
