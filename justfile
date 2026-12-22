@@ -185,6 +185,16 @@ staging-start:
     sleep 30
     bash scripts/tests/staging.sh
 
+# The applications machine read back and probed from inside and from the workstation (read-only): every other address at home must stay closed.
+test-apps:
+    bash scripts/tests/apps.sh
+
+# Start the applications machine after a deliberate stop, then test its fences.
+apps-start:
+    ssh -o BatchMode=yes ops@10.0.10.10 sudo qm start 5030
+    sleep 30
+    bash scripts/tests/apps.sh
+
 # Register the GitHub Actions runner on the staging machine, by the owner with a one-hour token from GitHub at a hidden prompt.
 staging-runner-register:
     bash scripts/ops/staging-runner-register.sh
