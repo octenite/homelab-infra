@@ -9,22 +9,24 @@ variable "placement" {
   validation {
     # The list is the policy, one entry per pool. Every other pool and every
     # other tag, none included, ends in false.
+    #   staging/40  the staging VM of ADR 0007
+    #   apps/50     the applications VM of ADR 0008, in the servers network
     condition = contains(
-      ["staging/40"],
+      ["staging/40", "apps/50"],
       try("${var.placement.pool_id}/${var.placement.vlan_id}", "refused"),
     )
-    error_message = "A virtual machine in pool \"staging\" carries VLAN tag 40 and no other; no other pool may hold one through this module."
+    error_message = "A virtual machine in pool \"staging\" carries VLAN tag 40, one in pool \"apps\" VLAN tag 50, and no other; no other pool may hold one through this module."
   }
 }
 
 variable "ipv4_address" {
-  description = "Static address with its prefix length."
+  description = "Static address with its prefix length, in the network of the VLAN (10.0.<VLAN>.0/24; checked against the tag in the resource)."
   type        = string
   nullable    = false
 
   validation {
-    condition     = try(cidrhost(var.ipv4_address, 0) == "10.0.40.0" && endswith(var.ipv4_address, "/24"), false)
-    error_message = "The address must lie in 10.0.40.0/24."
+    condition     = try(contains(["10.0.40.0", "10.0.50.0"], cidrhost(var.ipv4_address, 0)) && endswith(var.ipv4_address, "/24"), false)
+    error_message = "The address must lie in 10.0.40.0/24 or 10.0.50.0/24."
   }
 }
 

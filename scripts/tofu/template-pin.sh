@@ -1,9 +1,9 @@
 #!/bin/bash
 # Compares the image a root builds its guest from, on the hypervisor, with the
 # pin in Git: the container template of the root "remote" (the default), or
-# the cloud image of the root "staging".
+# the cloud image of the roots "staging" and "apps".
 #
-#   template-pin.sh [remote|staging]
+#   template-pin.sh [remote|staging|apps]
 #
 # The API cannot do it: it returns a size and a change time, never a digest.
 # So the operator's SSH login reads the checksum on the host. Called by
@@ -22,13 +22,13 @@ remote)
 	KEY=template
 	DIR=/var/lib/vz/template/cache
 	;;
-staging)
-	PIN="$REPO/infrastructure/opentofu/roots/staging/image.auto.tfvars.json"
+staging | apps)
+	PIN="$REPO/infrastructure/opentofu/roots/$1/image.auto.tfvars.json"
 	KEY=image
 	DIR=/var/lib/vz/import
 	;;
 *)
-	echo "usage: $0 [remote|staging]" >&2
+	echo "usage: $0 [remote|staging|apps]" >&2
 	exit 2
 	;;
 esac

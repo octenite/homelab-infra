@@ -1,0 +1,51 @@
+{# The hypervisor's firewall for the network device of the applications VM
+   apps1 (docs/adr/0008-applications-vm-first.md). Written by the hypervisor
+   play, not by OpenTofu, for the reasons given in guest-remote-admin.fw.j2,
+   whose rules for writing such a file apply here unchanged: policy DROP both
+   ways and ACCEPT rules only, every option written out, numeric ports, and
+   the frame filter that keeps the VM from tagging its own frames.
+   The VM holds the household's applications and their data. This file
+   repeats the router's rules for it from outside the VM, where nothing that
+   runs inside can change them: it may send from its one address only, to
+   the router's resolver and clock, to the internet over HTTPS and to the two
+   public resolvers (E5); the household reaches its proxy on 443 (E26) and
+   the workstation its SSH (E27). Nothing else comes in.
+   Proxmox reads this file only once the guest exists, and deletes it when
+   the guest is destroyed and when a creation fails: run the play again
+   after either, and read the result back before the VM is started. #}
+[OPTIONS]
+
+enable: 1
+policy_in: DROP
+policy_out: DROP
+ipfilter: 1
+macfilter: 1
+dhcp: 0
+ndp: 0
+radv: 0
+layer2_protocols: ARP
+log_level_in: nolog
+log_level_out: nolog
+
+[IPSET internet] # IPv4 without private, link-local and carrier ranges (E5)
+
+{% for n in pve_not_internet %}
+!{{ n }}
+{% endfor %}
+0.0.0.0/1
+128.0.0.0/1
+
+[IPSET ipfilter-net0] # the only address the device may send from
+
+{{ pve_apps_vm }}
+
+[RULES]
+
+IN ACCEPT -source {{ pve_workstations | join(',') }} -dest {{ pve_apps_vm }} -p tcp -dport 22 -log nolog # E27 workstation to the VM, SSH
+IN ACCEPT -source {{ pve_trusted_network }} -dest {{ pve_apps_vm }} -p tcp -dport 443 -log nolog # E26 the household to the proxy
+OUT ACCEPT -dest {{ pve_apps_router }} -p udp -dport 53 -log nolog # name lookups at the router
+OUT ACCEPT -dest {{ pve_apps_router }} -p tcp -dport 53 -log nolog # name lookups at the router
+OUT ACCEPT -dest {{ pve_apps_router }} -p udp -dport 123 -log nolog # time from the router
+OUT ACCEPT -dest +internet -p tcp -dport 443 -log nolog # E5 packages, images, the certificate authority and the DNS provider's API
+OUT ACCEPT -dest {{ pve_public_resolvers | join(',') }} -p udp -dport 53 -log nolog # E5 the certificate client's DNS checks
+OUT ACCEPT -dest {{ pve_public_resolvers | join(',') }} -p tcp -dport 53 -log nolog # E5 the certificate client's DNS checks

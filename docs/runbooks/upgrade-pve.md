@@ -62,7 +62,7 @@ Needed: the workstation on one of its two addresses, the repository in WSL. The 
 
    The first command names what asked for the reboot; an upgrade that installed a kernel or firmware package reboots even when it names nothing.
 
-   Guests stop during the reboot. `stg1` starts again by itself (start at boot); `remote1` stays stopped unless the laptop is away (decision D12), and a host upgrade is never done from away.
+   Guests stop during the reboot. `stg1` and `apps1` start again by themselves (start at boot): tell the staging team, and the household that its applications are away for a few minutes. `remote1` stays stopped unless the laptop is away (decision D12), and a host upgrade is never done from away.
 
 ## After
 
@@ -88,13 +88,14 @@ Needed: the workstation on one of its two addresses, the repository in WSL. The 
 
    ```sh
    just test-token
-   for r in pve remote staging; do just tofu "$r" plan; done
+   for r in pve remote staging apps; do just tofu "$r" plan; done
    ```
 
-5. The staging VM is back and its fences hold.
+5. The staging VM and the applications VM are back and their fences hold.
 
    ```sh
    just test-staging
+   just test-apps
    ```
 
 6. Record the date and the versions in `docs/components/proxmox.md`, "Upgrades".

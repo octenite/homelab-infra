@@ -89,7 +89,7 @@ Why not B: it buys Kubernetes on Node 1 at the price section 4 already refused (
 | N4 | The first applications, in order | Home Assistant, Vaultwarden, Syncthing | Your order |
 | N5 | Storage for photos, media and the drive | Tell me which storage devices you have. Node 1's board has free SATA ports (to count on the board) and only USB 2.0, so an internal disk is the way; USB 2.0 is too slow for a library | Wait; or keep photos on Ente with the originals in a cloud bucket. **Open, backlog B65:** the owner offered Node 2's 2 TB SSD as a NAS. That disk holds the backup server's datastore and 339 GB on a second volume, and decision 38 keeps it in Node 2 as the second backup copy. The owner's answer: the disk stays in the workstation until bulk storage or more space is needed |
 | N6 | Identity | None yet: each application's own login with a second factor. Pocket ID when three applications have logins | Authentik now (about 0.7 GiB) |
-| N7 | Order against the household plan | The lost-laptop drill (B30), then C.0 to C.5, then the household path H.1 to H.5 with E20 to `apps1`, with H.4 (lockdown) as soon as you want it | The household path first |
+| N7 | Order against the household plan | The lost-laptop drill (B30), then C.0 to C.5, then the household path H.1 to H.5 with E20 to `apps1`, with H.4 (lockdown) as soon as you want it. **Amended by the owner on 2026-12-10:** C.1 to C.3 first, the drill after | The household path first |
 
 ## Not decided here
 

@@ -33,7 +33,8 @@ pve_nic_p2p: enp2s0
 #   31  remote access, household: laid empty; the token gets no right to it
 #       before the household plan
 #   40  staging: the VM stg1 (ADR 0007)
-#   50  the cluster
+#   50  the servers network: the applications VM apps1 (ADR 0008), later
+#       the cluster
 pve_bridge_vlans: [30, 31, 40, 50]
 pve_token_vlans: [30, 40, 50]
 
@@ -54,6 +55,8 @@ pve_guest_firewalls:
     template: guest-remote-admin.fw.j2
   - vmid: 4010
     template: guest-staging.fw.j2
+  - vmid: 5030
+    template: guest-apps.fw.j2
 
 # Staging (docs/adr/0007-staging-vm.md): one VM that people outside the house
 # use through a tunnel it dials out. The host holds no address in its network
@@ -61,6 +64,18 @@ pve_guest_firewalls:
 pve_staging_vm: 10.0.40.10
 pve_staging_router: 10.0.40.1
 pve_staging_network: 10.0.40.0/24
+
+# The applications VM (docs/adr/0008-applications-vm-first.md): the
+# household's applications behind one reverse proxy. The host holds no
+# address in the servers network; the host's rules for that network name the
+# cluster's addresses only, so nothing admits this one.
+pve_apps_vm: 10.0.50.30
+pve_apps_router: 10.0.50.1
+# Who may open the applications: the trusted network (VLAN 20, E26).
+pve_trusted_network: 192.168.1.0/24
+# The two public resolvers the servers network may ask (E5): the proxy's
+# certificate client checks its DNS records there.
+pve_public_resolvers: [1.1.1.1, 9.9.9.9]
 
 # Cloud images for VMs, kept on the local storage's import directory and
 # compared with a checksum kept here, like the container templates. A dated
@@ -99,6 +114,8 @@ pve_pools:
     comment: Remote-access containers, managed by OpenTofu
   - name: staging
     comment: Staging VMs, managed by OpenTofu
+  - name: apps
+    comment: Applications VMs, managed by OpenTofu
 # The provisioning role carries no Sys.Modify: on a node path that privilege
 # covers the host firewall, the bridges, DNS and the hosts file, far beyond
 # creating VMs. If the image download of Phase 5 needs a network privilege,
@@ -158,6 +175,9 @@ pve_acls_fixed:
     role: TerraformProvisioner
     user: terraform@pve
   - path: /pool/staging
+    role: TerraformProvisioner
+    user: terraform@pve
+  - path: /pool/apps
     role: TerraformProvisioner
     user: terraform@pve
   - path: /storage/local

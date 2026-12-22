@@ -94,6 +94,19 @@ resource "proxmox_virtual_environment_vm" "this" {
   timeout_create = 600
 
   lifecycle {
+    # Each network's third octet is its VLAN (ARCHITECTURE.md section 6), so
+    # the address, the gateway and the resolver follow from the tag. Checked
+    # here because a variable's own validation sees only that variable: an
+    # allowed pool with an address of the other allowed network is refused.
+    precondition {
+      condition = (
+        cidrhost(var.ipv4_address, 0) == "10.0.${var.placement.vlan_id}.0" &&
+        var.ipv4_gateway == "10.0.${var.placement.vlan_id}.1" &&
+        var.dns_servers == tolist(["10.0.${var.placement.vlan_id}.1"])
+      )
+      error_message = "The address, the gateway and the resolver must be those of the VLAN's own network: 10.0.<VLAN>.0/24, gateway and resolver 10.0.<VLAN>.1."
+    }
+
     # The image and the account's keys each force a replacement, which would
     # delete the disk with everything the machine's users put on it. So the
     # plan fails here instead. A rebuild is a deliberate step, never a plan.
