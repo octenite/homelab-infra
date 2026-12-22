@@ -65,7 +65,7 @@ Then run `just apps-apply`. The play waits until `https://apps1.<zone>/ping` ans
 |---|---|
 | Docker | Docker CE and the Compose plugin at the same exact versions as `stg1` (`group_vars/apps.yaml`); log caps; live-restore; weekly prune of unused images |
 | Proxy | Traefik v3.8.1 pinned by digest (`apps_vm_traefik_image`, Renovate proposes the next). The Compose project is `/opt/apps/proxy`. It runs as uid 65532 with a read-only root, no capabilities and no-new-privileges, within 128 MB. It listens on 8443 inside, published as 10.0.50.30:443. No Docker socket: routes come only from files in `/opt/apps/proxy/dynamic/` |
-| Certificates | One Let's Encrypt certificate for `<zone>` and `*.<zone>`, through Cloudflare DNS records (lego's `cloudflare` provider). The DNS check asks 1.1.1.1 and 9.9.9.9 only, both of which must see the record, because the zone's own nameservers are not reachable (E5). The token is a Compose file secret (`CF_DNS_API_TOKEN_FILE`), readable by the proxy's user only |
+| Certificates | One Let's Encrypt certificate for `<zone>` and `*.<zone>`, through Cloudflare DNS records (lego's `cloudflare` provider). The DNS check asks the router only, 30 seconds after the record is written. The router asks upstream over HTTPS; plain DNS to a public resolver is answered by the internet provider's own cache instead (backlog B68), and the zone's own nameservers are not reachable (E5). The token is a Compose file secret (`CF_DNS_API_TOKEN_FILE`), readable by the proxy's user only |
 | Host | qemu-guest-agent; unattended Debian security upgrades with a reboot at 04:45 when the kernel needs one (`stg1` reboots at 04:30); 1 GiB swap file; time from the router; IPv6 off; journal capped at 500 MB |
 | SSH | keys only, no root, the operator account only |
 
@@ -128,7 +128,7 @@ Never restored yet: the first restore test is backlog B66, owed before any real 
 | Symptom | Look at |
 |---|---|
 | Names under the zone do not resolve at home | `nslookup apps1.<zone> 192.168.1.53`; the client's own DoH or Private DNS (see "Name") |
-| Certificate not issued | `docker compose --project-directory /opt/apps/proxy logs traefik`; the token's permissions and zone; both public resolvers must see the `_acme-challenge` record |
+| Certificate not issued | `docker compose --project-directory /opt/apps/proxy logs traefik`; the token's permissions and zone; the router must see the `_acme-challenge` record. An answer "no such record" is remembered for up to 30 minutes (the zone's negative TTL), so after a failed attempt, or a lookup by hand, wait that long before the next one |
 | The browser gets a refusal on 443 | the proxy is down: `docker compose --project-directory /opt/apps/proxy ps`; without a token it stays down on purpose |
 | Out of memory | `free -m`, `docker stats`; swap is 1 GiB; pve1's own gate (`free -m` on pve1) |
 

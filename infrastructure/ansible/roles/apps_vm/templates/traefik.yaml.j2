@@ -35,13 +35,16 @@ certificatesResolvers:
       storage: /data/acme.json
       dnsChallenge:
         provider: cloudflare
-        # The only resolvers the zone may ask besides the router (E5). The
-        # zone's own nameservers are not reachable, so they are not asked;
-        # both public resolvers must see the record instead.
+        # The router, which asks upstream over HTTPS. Not a public resolver:
+        # the internet provider answers plain DNS to any address itself, from
+        # a cache that keeps "no such record" for half an hour (measured
+        # 2026-12-22, backlog B68). The zone's own nameservers are not
+        # reachable (E5), so they are not asked. The delay lets the record
+        # appear before the first question, so that no resolver on the way
+        # remembers that it was missing.
         resolvers:
-{% for r in apps_vm_public_resolvers %}
-          - "{{ r }}:53"
-{% endfor %}
+          - "{{ apps_vm_router }}:53"
         propagation:
+          delayBeforeChecks: "30s"
           disableANSChecks: true
           requireAllRNS: true

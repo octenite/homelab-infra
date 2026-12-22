@@ -14,10 +14,9 @@ apps_vm_ops_user: ops
 apps_vm_ssh_authorized_keys: "{{ openwrt_ssh_authorized_keys }}"
 
 apps_vm_address: 10.0.50.30
+# The router: name lookups, time, and the proxy's check that its certificate
+# record is visible (traefik.yaml.j2 says why not a public resolver).
 apps_vm_router: 10.0.50.1
-# The two resolvers of E5: the proxy's certificate client checks its DNS
-# record there.
-apps_vm_public_resolvers: [1.1.1.1, 9.9.9.9]
 
 # Docker from the vendor's repository, each package at one exact version, the
 # same as on stg1 (group_vars/staging.yaml; read 2026-11-14). A bump is a

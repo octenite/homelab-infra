@@ -101,7 +101,7 @@
 
 # The proof that matters: the proxy answers on its address with a
 # certificate that verifies for the zone. The first issue waits for the DNS
-# record to be seen by both public resolvers, so it may take a few minutes.
+# record to be seen through the router, so it may take a few minutes.
 # curl, because the uri module cannot send to one address while verifying the
 # certificate for a name (--resolve).
 - name: The proxy answers with a valid certificate # noqa: command-instead-of-module
