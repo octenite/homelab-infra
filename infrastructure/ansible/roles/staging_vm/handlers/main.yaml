@@ -24,6 +24,11 @@
     name: systemd-timesyncd
     state: restarted
 
+- name: Restart resolved
+  ansible.builtin.service:
+    name: systemd-resolved
+    state: restarted
+
 # A restart of the daemon stops every container unless live-restore is on,
 # which daemon.json sets; the first run has no containers yet.
 - name: Restart docker

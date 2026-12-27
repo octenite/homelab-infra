@@ -21,6 +21,25 @@
       FallbackNTP=
   notify: Restart timesyncd
 
+# Debian's resolver also answers LLMNR, a name service for neighbours on one
+# network, on port 5355 of every address. The machine has no neighbours, and
+# nothing but SSH should listen beyond the machine itself.
+- name: Drop-in directory for the resolver
+  ansible.builtin.file:
+    path: /etc/systemd/resolved.conf.d
+    state: directory
+    mode: "0755"
+
+- name: No name service for neighbours
+  ansible.builtin.copy:
+    dest: /etc/systemd/resolved.conf.d/homelab.conf
+    mode: "0644"
+    content: |
+      [Resolve]
+      LLMNR=no
+      MulticastDNS=no
+  notify: Restart resolved
+
 # The zone has no IPv6; the hypervisor's filter drops what the device would
 # send from a link-local address.
 - name: IPv6 off

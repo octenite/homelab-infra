@@ -25,13 +25,15 @@ GitHub Actions ◄── runner on the VM polls for jobs ──┤
 | Item | Value |
 |---|---|
 | Guest | VM 4010 `stg1`, pool `staging`, protected against deletion, starts at boot |
-| Size | 2 vCPU (`x86-64-v2-AES`), 4096 MiB fixed, 30 GB thin on `local-lvm`, 2 GiB swap file inside |
+| Size | 2 vCPU (`x86-64-v2-AES`), 4096 MiB fixed, 50 GB thin on `local-lvm` (30 until 2026-12-27; "Growing the disk" below), 2 GiB swap file inside |
 | OS | Debian 13 genericcloud image, pinned by file name and SHA-512 (`roots/staging/image.auto.tfvars.json` and `pve_vm_images`, compared by `scripts/tofu/lint.sh`) |
 | Network | 10.0.40.10/24, gateway, resolver and clock 10.0.40.1; IPv4 only |
 | Out (E23) | internet only: tcp 22, 80, 443, 465, 587, 7844; udp 7844 |
 | In (E24) | SSH from the workstation's two addresses; nothing else |
 | Software | Docker CE, Compose plugin, Buildx (exact versions, `group_vars/staging.yaml`); cloudflared (exact version); GitHub Actions runner (installed version pinned, updates itself); qemu-guest-agent; unattended security upgrades with a reboot at 04:30 when the kernel needs one |
 | Time zone | Asia/Kolkata |
+
+Only sshd listens beyond the machine itself. Debian's resolver also answered LLMNR, a name service for neighbours, on port 5355 of every address; the play switches that off (since 2026-12-27; the fences had kept it unreachable).
 
 Web traffic arrives inside the tunnel, which the VM opens outwards; no port is open on the router or on pve1 for it. The sites' own logins stay as they are: Access guards SSH only, because a login page in front of the sites would block API clients and webhooks.
 
@@ -63,14 +65,14 @@ From nothing, at home, with an operator session:
 2. Store it: `just secret-set private/ansible/inventory/host_vars/stg1/secrets.sops.yaml staging_vm_tunnel_token` (hidden prompt), then `just staging-apply`. The tunnel shows Healthy.
 3. Public hostnames of the tunnel, all one level under the domain (the free certificate covers `*.<domain>`, not deeper):
    - `stg-ssh.<domain>` → `ssh://localhost:22`
-   - each site, for example `stg-erp.<domain>` and `stg-erp2.<domain>` → `http://localhost:<port the team's web container publishes>`. The original host name is passed on, so an application that tells tenants apart by host name (Frappe's DNS multitenancy) sees the right one.
+   - the sites: `*.<site domain>` → `http://localhost:<port the team's web container publishes>`, below the SSH hostname in the list, because the first match wins. The DNS zone needs a proxied CNAME `*` to `<tunnel id>.cfargotunnel.com`; look whether the dashboard made it, and add it if not. No Access application in front of it. The original host name is passed on, so an application that tells tenants apart by host name (Frappe's DNS multitenancy) sees the right one.
 
 **Access for SSH** (Zero Trust):
 
 1. Settings → Authentication → add GitHub as a login method (a GitHub OAuth app of the company's organisation; the dashboard shows the callback URL).
 2. Access → Applications → Self-hosted: domain `stg-ssh.<domain>`, session 24 hours; policy "Allow", include "GitHub organization" = the company's organisation. Optionally narrow to one team.
 
-**Runner** (GitHub, organisation settings → Actions → Runners → New self-hosted runner): copy the registration token from the page shown, then `just staging-runner-register` (hidden prompt). In Actions → Runner groups, limit the Default group (or a group of its own) to the company's deployment repositories. A workflow uses it with `runs-on: [self-hosted, staging]`.
+**Runner** (GitHub, the deployment repository's Settings → Actions → Runners → New self-hosted runner): registered for that one repository, not for the organisation, because whoever can run a job on it is root on the VM. The address is `staging_vm_runner_url` in the private inventory. First look that no job is queued in the repository: a waiting job for the label starts the moment the runner appears. Then copy only the registration token from the page (valid one hour) and run `just staging-runner-register` (hidden prompt). A workflow uses the runner with `runs-on: [self-hosted, staging]`.
 
 **Developers:** one line each in `team.yaml` (`{name: <account>, github: <GitHub login>}`), then `just staging-apply`. Give them `private/staging/developers.md`.
 
@@ -81,10 +83,28 @@ From nothing, at home, with an operator session:
 | The VM's resources, address, image | `infrastructure/opentofu/roots/staging/` (module `modules/pve-vm`) |
 | What runs inside | `infrastructure/ansible/roles/staging_vm/`, policy in `playbooks/group_vars/staging.yaml` |
 | Company identifiers, team list | `private/ansible/inventory/host_vars/stg1/team.yaml` |
+| Small fixed files the team's tools look for | the list `staging_vm_files` in the same private file ("Small files" below) |
 | Tunnel token | `private/ansible/inventory/host_vars/stg1/secrets.sops.yaml`, key `staging_vm_tunnel_token` |
 | Network fences | router templates (zone `dmz`, E23, E24); `roles/pve_host/templates/guest-staging.fw.j2` |
 
 A vendor version bump is a pull request that changes the version in `group_vars/staging.yaml`; apt refuses every other version of those packages.
+
+### Small files
+
+`staging_vm_files` is a list of `{path, content}`: small fixed files the team's own tools look for, such as one that says which environment the machine is. The play writes each as root's, mode 0644, with its directory. Never a secret: everyone on the machine can read them. Only `/etc/<directory>/<file>` is accepted, and the play stops on anything else. Name a directory of its own, because an existing one gets the mode 0755. A file dropped from the list stays on the machine until someone deletes it.
+
+**What the pipeline writes is not Ansible's.** The team's deployment pipeline keeps an env file with a database password under the runner's directory and rewrites it on every deploy. No task of this role touches it, and the rule above refuses its path. How it was first made is in the private repository, `private/staging/server.md`. A rebuilt VM needs it made again, or restored from the backup.
+
+### Growing the disk
+
+A disk can be grown and never shrunk, so the way back is a restore of the whole VM.
+
+1. Last night's backup of 4010 is good, and `lvs pve` on pve1 shows room in the thin pool for the nominal sizes of all guests together.
+2. Change `disk_gib` in `roots/staging/main.tf`. `just tofu staging plan -out=/dev/shm/stg1.tfplan` must show one change in place, the size, and nothing else. Apply that file.
+3. The VM keeps running. Debian grows the filesystem only at a boot, so grow it by hand: `sudo growpart /dev/sda 1`, `sudo resize2fs /dev/sda1`, then `df -h /`.
+4. A second plan shows no changes. Commit the state copy in the private repository.
+
+Done on 2026-12-27, 30 to 50 GB: the apply took 2 seconds and the VM did not restart (same process on pve1, same boot id). The thin pool then held 94 GiB nominal (`remote1` 4, `stg1` 50, `apps1` 40) of 190.7 GiB, and 5 % real use.
 
 ## Fences
 

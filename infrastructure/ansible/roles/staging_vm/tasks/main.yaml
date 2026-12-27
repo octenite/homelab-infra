@@ -11,6 +11,9 @@
 - name: Accounts of the team
   ansible.builtin.import_tasks: users.yaml
 
+- name: Small files the team's tools look for
+  ansible.builtin.import_tasks: files.yaml
+
 - name: SSH
   ansible.builtin.import_tasks: ssh.yaml
 

@@ -27,6 +27,14 @@ staging_vm_router: 10.0.40.1
 staging_vm_developers: []
 staging_vm_former_developers: []
 
+# Small fixed files the team's tools look for, root's and readable by
+# everyone, so never a secret. Only /etc/<directory>/<file> is accepted. The
+# list is private when a path names the company (host_vars/stg1/team.yaml):
+#   staging_vm_files:
+#     - {path: /etc/<directory>/<file>, content: <one line>}
+# A file dropped from the list stays on the machine until someone deletes it.
+staging_vm_files: []
+
 # Docker from the vendor's repository, each package at one exact version. A
 # bump is a pull request. The signing key is fetched over HTTPS and compared
 # with this checksum (read 2026-11-14; key 9DC8 5822 9FC7 DD38 854A E2D8 8D81
@@ -39,7 +47,7 @@ staging_vm_docker_packages:
   docker-buildx-plugin: "0.39.0-1~debian.13~trixie"
   docker-compose-plugin: "5.7.1-1~debian.13~trixie"
 # Container logs are capped: an application that logs without end would
-# otherwise fill the 30 GB disk.
+# otherwise fill the disk.
 staging_vm_docker_log_max_size: 20m
 staging_vm_docker_log_max_file: "3"
 
