@@ -86,6 +86,12 @@
       Group={{ staging_vm_runner_user }}
       WorkingDirectory={{ staging_vm_runner_dir }}
       ExecStart={{ staging_vm_runner_dir }}/run.sh
+      # With this set, run.sh hands a stop on to the runner, which signs out
+      # at GitHub, and waits for it. Without it a stop ends the script only:
+      # the runner stays behind, and the next one is refused for minutes
+      # while GitHub holds the old session. The script then ends with 143.
+      Environment=RUNNER_MANUALLY_TRAP_SIG=1
+      SuccessExitStatus=143
       KillMode=process
       KillSignal=SIGTERM
       TimeoutStopSec=5min

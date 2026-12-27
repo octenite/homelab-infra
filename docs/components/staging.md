@@ -153,7 +153,7 @@ Never restored yet: the first restore test is owed (into a spare id, 4019, on it
 |---|---|
 | Sites down, tunnel unhealthy | `systemctl status cloudflared`, `journalctl -u cloudflared`; the VM must reach udp/tcp 7844 out |
 | SSH through Access refused | Access's logs in Zero Trust; the person's GitHub login in `team.yaml`; their key published at `https://github.com/<login>.keys` |
-| Deploy job waits for a runner | `systemctl status actions-runner`; the repository's runner page at GitHub. After a restart of the VM the runner says "A session for this runner already exists" and is let in after about two minutes (measured 2026-12-27; backlog B69) |
+| Deploy job waits for a runner | `systemctl status actions-runner`; the repository's runner page at GitHub. "A session for this runner already exists" in its journal: the last stop was not a clean one (a power cut, for example). It is let in by itself after about two minutes |
 | Disk full | `docker system df`; the weekly prune runs Sunday 05:00 |
 | Out of memory | `free -m`, `docker stats`; swap is 2 GiB |
 
