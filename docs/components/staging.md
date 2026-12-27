@@ -67,6 +67,10 @@ From nothing, at home, with an operator session:
    - `stg-ssh.<domain>` → `ssh://localhost:22`
    - the sites: `*.<site domain>` → `http://localhost:<port the team's web container publishes>`, below the SSH hostname in the list, because the first match wins. The DNS zone needs a proxied CNAME `*` to `<tunnel id>.cfargotunnel.com`; look whether the dashboard made it, and add it if not. No Access application in front of it. The original host name is passed on, so an application that tells tenants apart by host name (Frappe's DNS multitenancy) sees the right one.
 
+4. Settings of the sites' DNS zone: WebSockets on, Bot Fight Mode off (it challenges API clients and cannot be limited to a hostname). HTTP to HTTPS: "Always Use HTTPS" acts on every hostname of the zone. When the zone also carries a site that does not work over HTTPS, use a redirect rule for the staging hostnames instead.
+
+A name looked up before its record exists stays unknown at home for up to 30 minutes, because the router remembers the negative answer. `https://<any name>.<site domain>/` answers 502 when the tunnel works and nothing listens behind it.
+
 **Access for SSH** (Zero Trust):
 
 1. Settings → Authentication → add GitHub as a login method (a GitHub OAuth app of the company's organisation; the dashboard shows the callback URL).
@@ -149,7 +153,7 @@ Never restored yet: the first restore test is owed (into a spare id, 4019, on it
 |---|---|
 | Sites down, tunnel unhealthy | `systemctl status cloudflared`, `journalctl -u cloudflared`; the VM must reach udp/tcp 7844 out |
 | SSH through Access refused | Access's logs in Zero Trust; the person's GitHub login in `team.yaml`; their key published at `https://github.com/<login>.keys` |
-| Deploy job waits for a runner | `systemctl status actions-runner`; the runner group's repository list at GitHub |
+| Deploy job waits for a runner | `systemctl status actions-runner`; the repository's runner page at GitHub. After a restart of the VM the runner says "A session for this runner already exists" and is let in after about two minutes (measured 2026-12-27; backlog B69) |
 | Disk full | `docker system df`; the weekly prune runs Sunday 05:00 |
 | Out of memory | `free -m`, `docker stats`; swap is 2 GiB |
 
