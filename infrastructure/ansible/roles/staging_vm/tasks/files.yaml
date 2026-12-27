@@ -1,0 +1,39 @@
+---
+# Small fixed files the team's own tools look for on the machine, for example
+# one that says which environment it is. The list is private when a path names
+# the company (host_vars/stg1/team.yaml). Readable by everyone, so never a
+# secret.
+#
+# Only a file in a directory of its own directly under /etc is accepted. What
+# the team's pipeline writes for itself lives in the runner's directory, and
+# this play must never put it back to an older content.
+- name: Refuse a file outside a directory of its own under /etc
+  ansible.builtin.assert:
+    that:
+      - item.path is match('^/etc/[A-Za-z0-9][A-Za-z0-9_-]*/[A-Za-z0-9][A-Za-z0-9._-]*$')
+      - item.content | string | length > 0
+    fail_msg: "staging_vm_files takes /etc/<directory>/<file> with a content, not {{ item.path }}."
+    quiet: true
+  loop: "{{ staging_vm_files }}"
+  loop_control:
+    label: "{{ item.path }}"
+
+- name: The directories of the team's small files
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop: "{{ staging_vm_files | map(attribute='path') | map('dirname') | unique | list }}"
+
+- name: The team's small files
+  ansible.builtin.copy:
+    dest: "{{ item.path }}"
+    content: "{{ item.content }}\n"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ staging_vm_files }}"
+  loop_control:
+    label: "{{ item.path }}"

@@ -25,9 +25,11 @@ module "stg1" {
 
   # The owner's sizing of 2026-11-14 (ADR 0007). Memory is fixed, not a limit:
   # it comes out of the hypervisor's 16 GB whether the machine uses it or not.
+  # The disk was 30 until 2026-12-27; it can be grown and never shrunk
+  # (docs/components/staging.md, "Growing the disk").
   cores      = 2
   memory_mib = 4096
-  disk_gib   = 30
+  disk_gib   = 50
 
   protection    = true
   start_on_boot = true
